@@ -1,0 +1,38 @@
+# OS and editors
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+*.iml
+
+# Rust and Tauri
+target/
+**/*.rs.bk
+src-tauri/gen/
+
+# Node, Vite and Svelte
+node_modules/
+dist/
+.svelte-kit/
+*.tsbuildinfo
+coverage/
+
+# Android and Gradle (Tauri mobile)
+.gradle/
+local.properties
+*.apk
+*.aab
+.cxx/
+
+# Secrets and signing material: never commit
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.p8
+*.pfx
+*.key
+keystore.properties
