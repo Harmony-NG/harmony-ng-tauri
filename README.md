@@ -28,7 +28,7 @@ Checks: `npm run format:check`, `npm run lint`, `npm run check` and `npm test`, 
 
 ### The version of the core
 
-[`core.json`](core.json) names the commit of the core repository that the app is built on. It is the only place: to move to another commit or to a tag (`ui-v0.1.0`), change `ref`. `hng-core`, used for discovery, comes from the same commit through Cargo (`src-tauri/Cargo.toml`): the build stops when `src-tauri/Cargo.lock` names another one. `npm run build:ui`, which the commands above run, fetches `app/ui` at that ref into `.core/`, installs its locked dependencies and builds it with its own build script. Nothing in it is changed.
+[`core.json`](core.json) names the commit of the core repository that the app is built on: to move to another commit or to a tag (`ui-v0.1.0`), change `ref`. `hng-core`, used for discovery, comes from the same commit through Cargo, so `rev` in `src-tauri/Cargo.toml` changes with it, then `cargo update -p hng-core`; the build stops when `src-tauri/Cargo.lock` names another commit than `core.json`. `npm run build:ui`, which the commands above run, fetches `app/ui` at that ref into `.core/`, installs its locked dependencies and builds it with its own build script. Nothing in it is changed.
 
 ## How it works
 
