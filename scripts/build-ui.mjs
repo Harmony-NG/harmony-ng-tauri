@@ -19,7 +19,7 @@ function run(command, args, cwd) {
 
 // hng-core comes from the same commit, through Cargo: its lock file has to agree.
 const lock = readFileSync(join(root, 'src-tauri/Cargo.lock'), 'utf8');
-const locked = /name = "hng-core"\n[^\n]*\nsource = "git\+[^#]*#([0-9a-f]+)"/.exec(lock)?.[1];
+const locked = /name = "hng-core"\r?\n[^\r\n]*\r?\nsource = "git\+[^#]*#([0-9a-f]+)"/.exec(lock)?.[1];
 if (locked !== ref) {
   throw new Error(`src-tauri/Cargo.lock has hng-core at ${locked}, core.json names ${ref}`);
 }

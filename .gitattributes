@@ -1,0 +1,5 @@
+# The same bytes on every system: Prettier and the lock-file check read LF.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
