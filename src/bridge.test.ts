@@ -49,6 +49,13 @@ describe('SavedHubs', () => {
     expect(sent('hub_allow').at(-1)?.args).toEqual({ urls: [HUB, 'https://hub.example.com'] });
   });
 
+  test('knows the Hub the user just typed, before it is saved', async () => {
+    const hubs = new SavedHubs();
+    await hubs.allow([HUB]);
+    expect(hubs.has(`${HUB}/health`)).toBe(true);
+    expect(sent('hub_allow')[0].args).toEqual({ urls: [HUB] });
+  });
+
   test('leaves every other address out', () => {
     save(HUB);
     const hubs = new SavedHubs();

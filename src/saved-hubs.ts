@@ -45,14 +45,17 @@ export class SavedHubs {
     return this.allowed;
   }
 
+  /** Adds Hubs: the saved ones, or the one the user just typed (the web app's `allowHub`). */
+  allow(urls: string[]): Promise<void> {
+    for (const url of urls) this.urls.add(url);
+    this.allowed = invoke<void>('hub_allow', { urls }).catch(() => undefined);
+    return this.allowed;
+  }
+
   private refresh(): void {
     const text = localStorage.getItem(SAVED_HUBS_KEY);
     if (text === this.read) return;
     this.read = text;
-    const urls = readUrls(text ?? '[]');
-    for (const url of urls) this.urls.add(url);
-    this.allowed = invoke('hub_allow', { urls });
-    // Whoever waits for it hears of a failure; nobody may be waiting.
-    this.allowed.catch(() => undefined);
+    void this.allow(readUrls(text ?? '[]'));
   }
 }

@@ -16,3 +16,8 @@ globalThis.WebSocket = class extends HubSocket {
     super(hubs, url);
   }
 } as unknown as typeof WebSocket;
+
+// The web app's hook for the address typed in the Hub form (app/ui, services/platform.ts).
+Object.assign(globalThis, {
+  __HARMONY_NG_SHELL__: { allowHub: (url: string) => hubs.allow([url]) },
+});
