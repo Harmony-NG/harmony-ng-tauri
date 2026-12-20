@@ -4,6 +4,7 @@
  * the native side, which sends no `Origin`. Everything else keeps the webview's own, which the
  * content security policy limits to the app's files, Tauri and the online catalogues.
  */
+import { findHubs } from './find-hubs.ts';
 import { hubFetch } from './hub-fetch.ts';
 import { HubSocket } from './hub-socket.ts';
 import { SavedHubs } from './saved-hubs.ts';
@@ -17,7 +18,7 @@ globalThis.WebSocket = class extends HubSocket {
   }
 } as unknown as typeof WebSocket;
 
-// The web app's hook for the address typed in the Hub form (app/ui, services/platform.ts).
+// What the web app asks of a wrapped app (app/ui, services/platform.ts).
 Object.assign(globalThis, {
-  __HARMONY_NG_SHELL__: { allowHub: (url: string) => hubs.allow([url]) },
+  __HARMONY_NG_SHELL__: { allowHub: (url: string) => hubs.allow([url]), findHubs },
 });

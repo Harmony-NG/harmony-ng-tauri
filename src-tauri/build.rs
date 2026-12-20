@@ -2,6 +2,7 @@ fn main() {
     // Listed commands need a permission in capabilities/, like a plugin's.
     let commands = tauri_build::AppManifest::new().commands(&[
         "hub_allow",
+        "hub_discover",
         "hub_request",
         "hub_cancel",
         "hub_socket_open",
