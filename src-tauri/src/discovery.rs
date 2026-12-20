@@ -108,6 +108,7 @@ mod tests {
             .expect("dns-sd is part of macOS");
         let found = hub_discover().await;
         announcer.kill().unwrap();
+        announcer.wait().unwrap();
 
         let found = found.unwrap();
         let hub = found
