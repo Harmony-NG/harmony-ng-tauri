@@ -1,0 +1,18 @@
+/**
+ * Runs in the webview before the web app's own scripts (src-tauri/src/lib.rs). The web app reaches
+ * its Hub through the page's `fetch` and `WebSocket`: for a Hub the user added, both now go through
+ * the native side, which sends no `Origin`. Everything else keeps the webview's own, which the
+ * content security policy limits to the app's files, Tauri and the online catalogues.
+ */
+import { hubFetch } from './hub-fetch.ts';
+import { HubSocket } from './hub-socket.ts';
+import { SavedHubs } from './saved-hubs.ts';
+
+const hubs = new SavedHubs();
+
+globalThis.fetch = hubFetch(hubs, globalThis.fetch.bind(globalThis));
+globalThis.WebSocket = class extends HubSocket {
+  constructor(url: string | URL) {
+    super(hubs, url);
+  }
+} as unknown as typeof WebSocket;

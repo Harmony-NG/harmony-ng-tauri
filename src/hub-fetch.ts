@@ -1,0 +1,65 @@
+import { invoke } from '@tauri-apps/api/core';
+import type { SavedHubs } from './saved-hubs.ts';
+
+/** What `hub_request` answers (src-tauri/src/hub/http.rs). */
+interface HubResponse {
+  status: number;
+  headers: [string, string][];
+  /** In base64. */
+  body: string;
+}
+
+let lastId = 0;
+
+function decode(base64: string): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+}
+
+/** `fetch` for a Hub, as the web app's client uses it: a text body, a signal, no redirect. */
+async function requestHub(hubs: SavedHubs, url: string, init: RequestInit): Promise<Response> {
+  const { signal, body } = init;
+  if (body != null && typeof body !== 'string') {
+    throw new TypeError('A request to the Hub takes a text body');
+  }
+  await hubs.ready();
+  signal?.throwIfAborted();
+
+  const id = (lastId += 1);
+  const answer = invoke<HubResponse>('hub_request', {
+    id,
+    request: {
+      url,
+      method: init.method ?? 'GET',
+      headers: [...new Headers(init.headers)],
+      body: body ?? null,
+    },
+  }).catch((error: unknown) => {
+    // What `fetch` rejects with when there is no answer.
+    throw new TypeError(String(error));
+  });
+
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => {
+      void invoke('hub_cancel', { id });
+      reject(signal?.reason);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    const { status, headers, body: content } = await Promise.race([answer, aborted]);
+    // A Response refuses even an empty body with these.
+    const empty = status === 204 || status === 205;
+    return new Response(empty ? null : decode(content), { status, headers });
+  } finally {
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+/** A `fetch` that hands requests to a Hub over to the native side, and the others to `pageFetch`. */
+export function hubFetch(hubs: SavedHubs, pageFetch: typeof fetch): typeof fetch {
+  return (input, init) =>
+    !(input instanceof Request) && hubs.has(input)
+      ? requestHub(hubs, String(input), init ?? {})
+      : pageFetch(input, init);
+}

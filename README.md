@@ -6,7 +6,39 @@ It is one of the two official app projects agreed in [discussion #314](https://g
 
 ## Status
 
-Work in this repository has not started yet. Until it does, the web UI (`app/ui`), the `hng-core` library, the `hng` CLI and the Hub installer live in the [core repository](https://github.com/iranl/harmony-ng) under `app/`.
+A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, connects to a Hub by its address and controls it, with live updates. It is not released yet. Discovery of Hubs on the network, Windows, Linux and Android come next.
+
+Known limits:
+
+- A Hub can be reached only once it is added. In the form that adds it, **Test** says that no Hub answers, and a user name and password are refused: leave them empty, add the Hub, then sign in on the screen that follows. The network search finds nothing.
+- The web app lets go of its connection while its window is hidden, and connects again when it is shown.
+
+## Build it
+
+You need Node.js 22.22 or later, Rust and, on macOS, the Xcode command line tools.
+
+```sh
+npm ci
+npm run dev   # the app, in a debug build
+npm run app   # src-tauri/target/release/bundle/macos/Harmony-NG.app
+```
+
+`npm run fake-hub` starts a simulated Hub on `127.0.0.1:8089` and prints each request it gets. With `-- --password <password>` it asks for a sign-in as `admin`. Type `down`, `up`, `start 1001` or `off` to change its state.
+
+Checks: `npm run format:check`, `npm run lint`, `npm run check` and `npm test`, then `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test` in `src-tauri` (after `npm run build`, whose output they embed).
+
+### The version of the core
+
+[`core.json`](core.json) names the commit of the core repository that the app is built on. It is the only place: to move to another commit or to a tag (`ui-v0.1.0`), change `ref`. `npm run build:ui`, which the commands above run, fetches `app/ui` at that ref into `.core/`, installs its locked dependencies and builds it with its own build script. Nothing in it is changed.
+
+## How it works
+
+The Hub [refuses requests](https://github.com/Harmony-NG/harmony-ng/blob/main/docs/API.md) that carry the `Origin` of another web site, and a Tauri window has such an origin. So a small script, the bridge ([`src/`](src)), runs before the web app and replaces the page's `fetch` and `WebSocket` for the Hubs the user added. Both then go through Rust ([`src-tauri/src/hub`](src-tauri/src/hub)), which sends no `Origin`. The Tauri plugins for HTTP and WebSocket are not used: their limits are fixed when the app is built, while the Hub's address is only known once the user types it.
+
+- **Reachable addresses:** the Rust side refuses any origin that is not a Hub saved since the app started, follows no redirect, keeps no cookie and uses no proxy. It learns the saved Hubs from the page, so this guards against mistakes, not against hostile code in the page; the next point does.
+- **The page:** its content security policy runs only the bundled scripts and lets them connect only to the app itself and to the online catalogues of the web app (jsDelivr and GitHub). The window has no permission other than the six commands of the Hub transport, and never shows another page: links open in the browser.
+- **Tokens:** kept by the web app for each Hub, in the window's local storage. The Rust side logs nothing, and its errors name no address.
+- **TLS:** `https` Hubs are checked against the system's certificates. Plain `http` is accepted, as in the web app.
 
 ## Maintainers
 
@@ -16,7 +48,7 @@ Work in this repository has not started yet. Until it does, the web UI (`app/ui`
 
 ## How the app relates to the core
 
-The core repository holds the firmware, the Hub WebUI and the install and device tools (`hng-core`, `hng`). The app builds on tagged versions of the core and adapts to its APIs.
+The core repository holds the firmware, the Hub WebUI and the install and device tools (`hng-core`, `hng`). The app builds on a fixed version of the core and adapts to its APIs.
 
 - Rooting, flashing, backup and restore go through `hng-core`. Safety rules for those steps belong in the core, with their tests; the app shows its result.
 - The app only offers or links to firmware and plugins from the official Harmony-NG repositories.

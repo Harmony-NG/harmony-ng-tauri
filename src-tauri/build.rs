@@ -1,0 +1,13 @@
+fn main() {
+    // Listed commands need a permission in capabilities/, like a plugin's.
+    let commands = tauri_build::AppManifest::new().commands(&[
+        "hub_allow",
+        "hub_request",
+        "hub_cancel",
+        "hub_socket_open",
+        "hub_socket_send",
+        "hub_socket_close",
+    ]);
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
+        .expect("the Tauri build script failed");
+}

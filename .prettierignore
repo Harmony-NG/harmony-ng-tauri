@@ -1,0 +1,4 @@
+.core/
+dist/
+src-tauri/
+package-lock.json
