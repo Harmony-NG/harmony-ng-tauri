@@ -8,10 +8,7 @@ It is one of the two official app projects agreed in [discussion #314](https://g
 
 A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, connects to a Hub by its address and controls it, with live updates. It is not released yet. Discovery of Hubs on the network, Windows, Linux and Android come next.
 
-Known limits:
-
-- A Hub can be reached only once it is added. In the form that adds it, **Test** says that no Hub answers, and a user name and password are refused: leave them empty, add the Hub, then sign in on the screen that follows. The network search finds nothing.
-- The web app lets go of its connection while its window is hidden, and connects again when it is shown.
+Known limit: the web app lets go of its connection while its window is hidden, and connects again when it is shown.
 
 ## Build it
 
@@ -35,7 +32,7 @@ Checks: `npm run format:check`, `npm run lint`, `npm run check` and `npm test`, 
 
 The Hub [refuses requests](https://github.com/Harmony-NG/harmony-ng/blob/main/docs/API.md) that carry the `Origin` of another web site, and a Tauri window has such an origin. So a small script, the bridge ([`src/`](src)), runs before the web app and replaces the page's `fetch` and `WebSocket` for the Hubs the user added. Both then go through Rust ([`src-tauri/src/hub`](src-tauri/src/hub)), which sends no `Origin`. The Tauri plugins for HTTP and WebSocket are not used: their limits are fixed when the app is built, while the Hub's address is only known once the user types it.
 
-- **Reachable addresses:** the Rust side refuses any origin that is not a Hub saved since the app started, follows no redirect, keeps no cookie and uses no proxy. It learns the saved Hubs from the page, so this guards against mistakes, not against hostile code in the page; the next point does.
+- **Reachable addresses:** the Rust side refuses any origin other than the Hubs saved, or typed in the Hub form, since the app started. It follows no redirect, keeps no cookie and uses no proxy. It learns them from the page, so this guards against mistakes, not against hostile code in the page; the next point does.
 - **The page:** its content security policy runs only the bundled scripts and lets them connect only to the app itself and to the online catalogues of the web app (jsDelivr and GitHub). The window has no permission other than the six commands of the Hub transport, and never shows another page: links open in the browser.
 - **Tokens:** kept by the web app for each Hub, in the window's local storage. The Rust side logs nothing, and its errors name no address.
 - **TLS:** `https` Hubs are checked against the system's certificates. Plain `http` is accepted, as in the web app.
