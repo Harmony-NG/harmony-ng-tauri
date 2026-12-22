@@ -37,8 +37,9 @@ impl FoundHub {
     }
 }
 
-/// A Hub may announce several addresses, such as the one of its USB port: the first on a network of
-/// this computer, else any other, and one that only works on a single link or machine comes last.
+/// A Hub may announce several addresses, such as the one of its USB port: one on a network of this
+/// computer comes first, a link-local one too (a cable between the two, without DHCP). Among those
+/// left, one that only works on a single link or machine comes last.
 fn best_address(addresses: &[IpAddr], networks: &[Ifv4Addr]) -> Option<Ipv4Addr> {
     addresses
         .iter()
@@ -50,15 +51,17 @@ fn best_address(addresses: &[IpAddr], networks: &[Ifv4Addr]) -> Option<Ipv4Addr>
             let near = networks
                 .iter()
                 .any(|own| *address & own.netmask == own.ip & own.netmask);
-            (address.is_link_local() || address.is_loopback(), !near)
+            (!near, address.is_link_local() || address.is_loopback())
         })
 }
 
-/// None when the system does not tell them: the choice then does without.
+/// Without the loopback one, which a Hub is never on. None when the system does not tell them: the
+/// choice then does without.
 fn own_networks() -> Vec<Ifv4Addr> {
     get_if_addrs()
         .unwrap_or_default()
         .into_iter()
+        .filter(|interface| !interface.is_loopback())
         .filter_map(|interface| match interface.addr {
             IfAddr::V4(address) => Some(address),
             IfAddr::V6(_) => None,
@@ -134,8 +137,8 @@ mod tests {
             broadcast: None,
         };
         let networks = [
-            own([127, 0, 0, 1], [255, 0, 0, 0]),
             own([192, 168, 1, 7], [255, 255, 255, 0]),
+            own([169, 254, 8, 9], [255, 255, 0, 0]),
         ];
         for (addresses, best) in [
             (
@@ -143,8 +146,10 @@ mod tests {
                 "192.168.1.20",
             ),
             (vec!["127.0.0.1", "192.168.1.20"], "192.168.1.20"),
-            (vec!["10.0.0.5", "169.254.3.4"], "10.0.0.5"),
-            (vec!["169.254.3.4"], "169.254.3.4"),
+            // A cable without DHCP, next to a network of the Hub's own.
+            (vec!["10.0.0.5", "169.254.3.4"], "169.254.3.4"),
+            (vec!["127.0.0.1", "10.0.0.5"], "10.0.0.5"),
+            (vec!["127.0.0.1"], "127.0.0.1"),
         ] {
             assert_eq!(
                 best_address(&hub(&addresses).addresses, &networks),
