@@ -311,6 +311,14 @@ describe('findHubs', () => {
     ]);
   });
 
+  test('leaves nothing on the signal after the answer', async () => {
+    answers.hub_discover = () => [];
+    const { signal } = new AbortController();
+    const removed = vi.spyOn(signal, 'removeEventListener');
+    await findHubs(signal);
+    expect(removed).toHaveBeenCalledOnce();
+  });
+
   test('stops waiting once the search is cancelled', async () => {
     answers.hub_discover = () => new Promise(() => {});
     const controller = new AbortController();
