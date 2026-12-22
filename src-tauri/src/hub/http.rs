@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use base64::prelude::{Engine, BASE64_STANDARD};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, ORIGIN};
-use reqwest::{redirect, Client, Method};
+use reqwest::{redirect, Client, Method, StatusCode};
 use rustls::ClientConfig;
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -50,10 +50,10 @@ pub async fn send(client: &Client, url: Url, request: HubRequest) -> Result<HubR
         builder = builder.body(body);
     }
     let response = builder.send().await.map_err(|_| HubError::Unreachable)?;
-    if response.status().is_redirection() {
+    let status = response.status();
+    if status.is_redirection() && status != StatusCode::NOT_MODIFIED {
         return Err(HubError::Unreachable);
     }
-    let status = response.status().as_u16();
     let headers = response
         .headers()
         .iter()
@@ -61,7 +61,7 @@ pub async fn send(client: &Client, url: Url, request: HubRequest) -> Result<HubR
         .collect();
     let body = response.bytes().await.map_err(|_| HubError::Unreachable)?;
     Ok(HubResponse {
-        status,
+        status: status.as_u16(),
         headers,
         body: BASE64_STANDARD.encode(body),
     })
@@ -136,6 +136,12 @@ mod tests {
         )
         .await;
         assert_eq!(answer.unwrap().status, 401);
+    }
+
+    #[tokio::test]
+    async fn not_modified_is_an_answer() {
+        let (_, answer) = send_to("HTTP/1.1 304 Not Modified\r\n\r\n", None).await;
+        assert_eq!(answer.unwrap().status, 304);
     }
 
     #[tokio::test]

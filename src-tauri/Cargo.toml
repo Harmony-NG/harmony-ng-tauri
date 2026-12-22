@@ -29,12 +29,12 @@ serde = { version = "1", features = ["derive"] }
 tauri = { version = "2.13", features = [] }
 tauri-plugin-opener = "2.7"
 thiserror = "2"
-tokio = { version = "1", features = ["macros", "sync"] }
+tokio = { version = "1", features = ["macros", "sync", "time"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "__rustls-tls"] }
 url = "2.5"
 
 [dev-dependencies]
-tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }
+tokio = { version = "1", features = ["io-util", "net", "rt"] }
 
 [profile.release]
 codegen-units = 1

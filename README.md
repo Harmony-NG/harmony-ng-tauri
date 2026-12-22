@@ -1,8 +1,8 @@
 # Harmony-NG Tauri app
 
-The official app for [Harmony-NG](https://github.com/iranl/harmony-ng), the open firmware for Logitech Harmony Hubs and remotes, built with [Svelte](https://svelte.dev/) and [Tauri](https://tauri.app/).
+The official app for [Harmony-NG](https://github.com/Harmony-NG/harmony-ng), the open firmware for Logitech Harmony Hubs and remotes, built with [Svelte](https://svelte.dev/) and [Tauri](https://tauri.app/).
 
-It is one of the two official app projects agreed in [discussion #314](https://github.com/iranl/harmony-ng/discussions/314). The other one, built with GPUI and SwiftUI, is [harmony-ng-apps](https://github.com/Harmony-NG/harmony-ng-apps). Both get an equal place in the main README, and users pick the one that suits them.
+It is one of the two official app projects agreed in [discussion #314](https://github.com/Harmony-NG/harmony-ng/discussions/314). The other one, built with GPUI and SwiftUI, is [harmony-ng-apps](https://github.com/Harmony-NG/harmony-ng-apps). Both get an equal place in the main README, and users pick the one that suits them.
 
 ## Status
 
@@ -54,7 +54,7 @@ The core repository holds the firmware, the Hub WebUI and the install and device
 - The app only offers or links to firmware and plugins from the official Harmony-NG repositories.
 - A change the core needs goes to the core repository as its own pull request first.
 
-The ground rules shared by every official app are in [discussion #314](https://github.com/iranl/harmony-ng/discussions/314) and listed in the [harmony-ng-apps README](https://github.com/Harmony-NG/harmony-ng-apps#ground-rules).
+The ground rules shared by every official app are in [discussion #314](https://github.com/Harmony-NG/harmony-ng/discussions/314) and listed in the [harmony-ng-apps README](https://github.com/Harmony-NG/harmony-ng-apps#ground-rules).
 
 ## License
 

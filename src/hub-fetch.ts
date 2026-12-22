@@ -49,14 +49,18 @@ async function requestHub(hubs: SavedHubs, url: string, init: RequestInit): Prom
   try {
     const { status, headers, body: content } = await Promise.race([answer, aborted]);
     // A Response refuses even an empty body with these.
-    const empty = status === 204 || status === 205;
+    const empty = status === 204 || status === 205 || status === 304;
     return new Response(empty ? null : decode(content), { status, headers });
   } finally {
     if (onAbort) signal?.removeEventListener('abort', onAbort);
   }
 }
 
-/** A `fetch` that hands requests to a Hub over to the native side, and the others to `pageFetch`. */
+/**
+ * A `fetch` that hands requests to a Hub over to the native side, and the others to `pageFetch`.
+ * The web app passes addresses, never a `Request`: one for a Hub would go to `pageFetch`, where the
+ * content security policy refuses it.
+ */
 export function hubFetch(hubs: SavedHubs, pageFetch: typeof fetch): typeof fetch {
   return (input, init) =>
     !(input instanceof Request) && hubs.has(input)
