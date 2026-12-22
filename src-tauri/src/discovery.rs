@@ -2,9 +2,11 @@
 //! web app's list of Hubs found. Nothing is asked of a Hub found: the user adds it first, which
 //! makes it reachable (`hub::hub_allow`).
 
+use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
 use hng_core::hub::{discover, DiscoveredHub};
+use if_addrs::{get_if_addrs, IfAddr, Ifv4Addr};
 use serde::Serialize;
 
 use crate::hub::HubError;
@@ -22,9 +24,10 @@ pub struct FoundHub {
 }
 
 impl FoundHub {
-    /// Reached by its IPv4 address, the only one a Hub announces; `None` without one.
-    fn from_discovered(hub: DiscoveredHub) -> Option<Self> {
-        let address = hub.addresses.iter().find(|address| address.is_ipv4())?;
+    /// Reached by an IPv4 address, the only kind a Hub announces; `None` without one. `networks` are
+    /// those of this computer.
+    fn from_discovered(hub: DiscoveredHub, networks: &[Ifv4Addr]) -> Option<Self> {
+        let address = best_address(&hub.addresses, networks)?;
         Some(Self {
             url: format!("http://{address}:{}", hub.port),
             host: address.to_string(),
@@ -34,23 +37,52 @@ impl FoundHub {
     }
 }
 
+/// A Hub may announce several addresses, such as the one of its USB port: the first on a network of
+/// this computer, else any other, and one that only works on a single link or machine comes last.
+fn best_address(addresses: &[IpAddr], networks: &[Ifv4Addr]) -> Option<Ipv4Addr> {
+    addresses
+        .iter()
+        .filter_map(|address| match address {
+            IpAddr::V4(address) => Some(*address),
+            IpAddr::V6(_) => None,
+        })
+        .min_by_key(|address| {
+            let near = networks
+                .iter()
+                .any(|own| *address & own.netmask == own.ip & own.netmask);
+            (address.is_link_local() || address.is_loopback(), !near)
+        })
+}
+
+/// None when the system does not tell them: the choice then does without.
+fn own_networks() -> Vec<Ifv4Addr> {
+    get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|interface| match interface.addr {
+            IfAddr::V4(address) => Some(address),
+            IfAddr::V6(_) => None,
+        })
+        .collect()
+}
+
 #[tauri::command]
 pub async fn hub_discover() -> Result<Vec<FoundHub>, HubError> {
     let found = tauri::async_runtime::spawn_blocking(|| discover(WAIT))
         .await
         .map_err(|_| HubError::Unreachable)?
         .map_err(|_| HubError::Unreachable)?;
+    let networks = own_networks();
     Ok(found
         .hubs
         .into_iter()
-        .filter_map(FoundHub::from_discovered)
+        .filter_map(|hub| FoundHub::from_discovered(hub, &networks))
         .collect())
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::net::IpAddr;
 
     use super::*;
 
@@ -78,7 +110,7 @@ mod tests {
     #[test]
     fn a_hub_found_is_listed_by_its_ipv4_address() {
         assert_eq!(
-            FoundHub::from_discovered(hub(&["fe80::1", "192.168.1.20"])),
+            FoundHub::from_discovered(hub(&["fe80::1", "192.168.1.20"]), &[]),
             Some(FoundHub {
                 url: "http://192.168.1.20:8089".into(),
                 host: "192.168.1.20".into(),
@@ -90,7 +122,35 @@ mod tests {
 
     #[test]
     fn a_hub_without_an_ipv4_address_is_left_out() {
-        assert_eq!(FoundHub::from_discovered(hub(&["fe80::1"])), None);
+        assert_eq!(FoundHub::from_discovered(hub(&["fe80::1"]), &[]), None);
+    }
+
+    #[test]
+    fn a_hub_with_several_addresses_is_listed_by_the_one_this_computer_reaches() {
+        let own = |ip: [u8; 4], netmask: [u8; 4]| Ifv4Addr {
+            ip: ip.into(),
+            netmask: netmask.into(),
+            prefixlen: 0,
+            broadcast: None,
+        };
+        let networks = [
+            own([127, 0, 0, 1], [255, 0, 0, 0]),
+            own([192, 168, 1, 7], [255, 255, 255, 0]),
+        ];
+        for (addresses, best) in [
+            (
+                vec!["10.0.0.5", "169.254.3.4", "192.168.1.20"],
+                "192.168.1.20",
+            ),
+            (vec!["127.0.0.1", "192.168.1.20"], "192.168.1.20"),
+            (vec!["10.0.0.5", "169.254.3.4"], "10.0.0.5"),
+            (vec!["169.254.3.4"], "169.254.3.4"),
+        ] {
+            assert_eq!(
+                best_address(&hub(&addresses).addresses, &networks),
+                Some(best.parse().unwrap())
+            );
+        }
     }
 
     /// Announces a Hub with the system's Bonjour, as a Hub's own responder does, and finds it over
