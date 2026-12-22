@@ -18,7 +18,7 @@ tauri-build = { version = "2.8", features = [] }
 [dependencies]
 base64 = "0.23"
 # Hub discovery. The same commit of the core as core.json, which scripts/build-ui.mjs checks.
-hng-core = { git = "https://github.com/Harmony-NG/harmony-ng", rev = "5ef6d42a218947d317d5785ad80d1225905b1881" }
+hng-core = { git = "https://github.com/Harmony-NG/harmony-ng", rev = "64a31a99bf31cbede5a919ca372383f6a6719ed3" }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 # HTTP/1 only, as the Hub speaks; no cookies, no system proxy.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
@@ -29,12 +29,12 @@ serde = { version = "1", features = ["derive"] }
 tauri = { version = "2.13", features = [] }
 tauri-plugin-opener = "2.7"
 thiserror = "2"
-tokio = { version = "1", features = ["macros", "sync"] }
+tokio = { version = "1", features = ["macros", "sync", "time"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "__rustls-tls"] }
 url = "2.5"
 
 [dev-dependencies]
-tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }
+tokio = { version = "1", features = ["io-util", "net", "rt"] }
 
 [profile.release]
 codegen-units = 1

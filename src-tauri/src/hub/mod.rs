@@ -92,13 +92,11 @@ pub async fn hub_request(
 ) -> Result<HubResponse, HubError> {
     let url = hubs.allowed.check(&request.url)?;
     let (cancel, cancelled) = oneshot::channel();
-    hubs.requests.start(id, cancel);
-    let answer = tokio::select! {
+    let _running = hubs.requests.start(id, cancel);
+    tokio::select! {
         answer = http::send(&hubs.http, url, request) => answer,
         _ = cancelled => Err(HubError::Cancelled),
-    };
-    hubs.requests.end(id);
-    answer
+    }
 }
 
 #[tauri::command]
@@ -115,12 +113,16 @@ pub fn hub_socket_open(
 ) -> Result<(), HubError> {
     let url = hubs.allowed.check(&url)?;
     let (outgoing, queue) = mpsc::unbounded_channel();
-    hubs.sockets.start(id, outgoing);
+    let running = hubs.sockets.start(id, outgoing);
     let tls = hubs.tls.clone();
-    tauri::async_runtime::spawn(socket::run(url, tls, queue, move |event| {
-        // Fails only once the page is gone, and its sockets with it.
-        let _ = events.send(event);
-    }));
+    tauri::async_runtime::spawn(async move {
+        let _running = running;
+        socket::run(url, tls, queue, move |event| {
+            // Fails only once the page is gone, and its sockets with it.
+            let _ = events.send(event);
+        })
+        .await;
+    });
     Ok(())
 }
 
