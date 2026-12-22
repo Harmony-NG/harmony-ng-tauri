@@ -1,4 +1,5 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { newJobId } from './job-id.ts';
 import type { SavedHubs } from './saved-hubs.ts';
 
 /** What the native side tells of a socket (src-tauri/src/hub/socket.rs). */
@@ -6,8 +7,6 @@ export type SocketEvent =
   | { type: 'open' }
   | { type: 'message'; data: string }
   | { type: 'closed'; code: number; reason: string };
-
-let lastId = 0;
 
 /** The part of `WebSocket` the web app drives (app/ui, services/wsTypes.ts), on the native side. */
 export class HubSocket {
@@ -21,7 +20,7 @@ export class HubSocket {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onclose: ((event: CloseEvent) => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
-  private readonly id = (lastId += 1);
+  private readonly id = newJobId();
 
   constructor(hubs: SavedHubs, url: string | URL) {
     void this.open(hubs, String(url));

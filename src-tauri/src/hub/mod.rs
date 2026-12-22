@@ -87,7 +87,7 @@ pub fn hub_allow(hubs: State<'_, Hubs>, urls: Vec<String>) {
 #[tauri::command]
 pub async fn hub_request(
     hubs: State<'_, Hubs>,
-    id: u32,
+    id: String,
     request: HubRequest,
 ) -> Result<HubResponse, HubError> {
     let url = hubs.allowed.check(&request.url)?;
@@ -100,14 +100,14 @@ pub async fn hub_request(
 }
 
 #[tauri::command]
-pub fn hub_cancel(hubs: State<'_, Hubs>, id: u32) {
-    hubs.requests.end(id);
+pub fn hub_cancel(hubs: State<'_, Hubs>, id: String) {
+    hubs.requests.end(&id);
 }
 
 #[tauri::command]
 pub fn hub_socket_open(
     hubs: State<'_, Hubs>,
-    id: u32,
+    id: String,
     url: String,
     events: Channel<SocketEvent>,
 ) -> Result<(), HubError> {
@@ -131,18 +131,18 @@ pub fn hub_socket_open(
 
 /// A frame for a socket that has closed is dropped, as a browser does.
 #[tauri::command]
-pub fn hub_socket_send(hubs: State<'_, Hubs>, id: u32, text: String) {
-    hubs.sockets.with(id, |outgoing| {
+pub fn hub_socket_send(hubs: State<'_, Hubs>, id: String, text: String) {
+    hubs.sockets.with(&id, |outgoing| {
         let _ = outgoing.send(Outgoing::Text(text));
     });
 }
 
 #[tauri::command]
-pub fn hub_socket_close(hubs: State<'_, Hubs>, id: u32, code: Option<u16>, reason: String) {
+pub fn hub_socket_close(hubs: State<'_, Hubs>, id: String, code: Option<u16>, reason: String) {
     if let Some(code) = code {
-        hubs.sockets.with(id, |outgoing| {
+        hubs.sockets.with(&id, |outgoing| {
             let _ = outgoing.send(Outgoing::Close { code, reason });
         });
     }
-    hubs.sockets.end(id);
+    hubs.sockets.end(&id);
 }
