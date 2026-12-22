@@ -1,0 +1,34 @@
+import { afterEach, expect, test } from 'vitest';
+import { closeOverlay } from './back.ts';
+
+afterEach(() => document.body.replaceChildren());
+
+/** An overlay as app/ui's: Escape closes it, and goes no further. */
+function open(role: string, parent: Element = document.body): HTMLElement {
+  const overlay = document.createElement('div');
+  overlay.setAttribute('role', role);
+  overlay.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    overlay.remove();
+  });
+  parent.append(overlay);
+  return overlay;
+}
+
+test('Back closes the overlay on top, one at a time', () => {
+  const sheet = open('dialog');
+  const menu = open('menu', sheet);
+  const alert = open('alertdialog');
+
+  expect(closeOverlay()).toBe(true);
+  expect([sheet, menu, alert].map((overlay) => overlay.isConnected)).toEqual([true, true, false]);
+  expect(closeOverlay()).toBe(true);
+  expect([sheet, menu].map((overlay) => overlay.isConnected)).toEqual([true, false]);
+  expect(closeOverlay()).toBe(true);
+  expect(sheet.isConnected).toBe(false);
+});
+
+test('Back is left to the system without an overlay', () => {
+  expect(closeOverlay()).toBe(false);
+});

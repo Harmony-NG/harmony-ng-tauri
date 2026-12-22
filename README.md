@@ -6,7 +6,7 @@ It is one of the two official app projects agreed in [discussion #314](https://g
 
 ## Status
 
-A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, finds the Hubs announced on the network or connects to one by its address, and controls it, with live updates. It is not released yet. CI also builds it for Linux, where it has not been tried yet, and for Windows, where it controls a Hub. Android comes next.
+A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, finds the Hubs announced on the network or connects to one by its address, and controls it, with live updates. It is not released yet. CI also builds it for Linux, where it has not been tried yet, and for Windows, where it controls a Hub. The Android app has only been tried in an emulator, against a simulated Hub.
 
 Known limit: the web app lets go of its connection while its window is hidden, and connects again when it is shown.
 
@@ -20,7 +20,10 @@ npm run dev   # the app, in a debug build
 npm run app   # macOS: src-tauri/target/release/bundle/macos/Harmony-NG.app
 npx tauri build --bundles deb   # Linux: a .deb in src-tauri/target/release/bundle/deb
 npx tauri build --no-bundle     # Windows: src-tauri/target/release/harmony-ng.exe
+npx tauri android build --debug --apk --target aarch64   # Android: an APK in src-tauri/gen/android/app/build/outputs/apk
 ```
+
+Android also needs a JDK (21), the Android SDK with its NDK, `ANDROID_HOME` and `NDK_HOME` set to them, and `rustup target add aarch64-linux-android`. [`src-tauri/gen/android`](src-tauri/gen/android) is the project Tauri generates once, with our changes; what each build generates again is ignored by Git. A debug build installs next to the current app (`com.harmony.hubcontrol.debug`); a release one is not signed yet.
 
 `npm run fake-hub` starts a simulated Hub on `127.0.0.1:8089` and prints each request it gets. With `-- --password <password>` it asks for a sign-in as `admin`. Type `down`, `up`, `start 1001` or `off` to change its state.
 
@@ -38,9 +41,16 @@ The Hub [refuses requests](https://github.com/Harmony-NG/harmony-ng/blob/main/do
 
 - **Reachable addresses:** the Rust side refuses any origin other than the Hubs saved, or typed in the Hub form, since the app started. It follows no redirect, keeps no cookie and uses no proxy. It learns them from the page, so this guards against mistakes, not against hostile code in the page; the next point does.
 - **The page:** its content security policy runs only the bundled scripts and lets them connect only to the app itself and to the online catalogues of the web app (jsDelivr and GitHub). The window has no permission other than the app's own commands, and never shows another page: links open in the browser.
-- **Discovery:** the Hubs that announce themselves over mDNS (`_harmony-ng._tcp`) are found with `hng-core` and listed by the web app; none is asked anything until the user adds it. macOS asks once for access to the local network. A Hub the search misses can still be added by its address.
+- **Discovery:** the Hubs that announce themselves over mDNS (`_harmony-ng._tcp`) are found with `hng-core` and listed by the web app; none is asked anything until the user adds it. macOS asks once for access to the local network; Android needs a multicast lock, held during a search only. A Hub the search misses can still be added by its address.
 - **Tokens:** kept by the web app for each Hub, in the window's local storage. The Rust side logs nothing, and its errors name no address.
 - **TLS:** `https` Hubs are checked against the system's certificates. Plain `http` is accepted, as in the web app.
+
+### On Android
+
+- **Identifier:** `com.harmony.hubcontrol`, the one of the current Android app, so that a release signed with its key can replace it in place.
+- **Versions:** Android 7 (API 24) or later, the oldest Tauri supports; the current app also runs on Android 6. The web app itself needs a WebView of version 111 or later, which the Play Store keeps up to date. The app targets API 36: from 37 on, Android asks the user before an app may reach the local network, which it does not handle yet.
+- **Page address:** `http://tauri.localhost`. Its storage holds the Hubs and their tokens, so changing it would lose them. Android's own network stack may not use plain `http`: only the Rust side does, for the Hubs added.
+- **Phone:** the page keeps clear of the system bars, the cutout and the keyboard, and the bars take its colour. Back closes what is open on top, then goes back, then leaves the app running behind.
 
 ## Maintainers
 

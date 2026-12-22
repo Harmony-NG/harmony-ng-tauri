@@ -99,3 +99,56 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
+
+  android:
+    name: App (Android)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: aarch64-linux-android
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: Android
+      # The runner comes with the Android SDK and several NDKs; Tauri asks for the path of one.
+      - name: Choose the NDK
+        run: |
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+      - run: npm ci
+      # For today's phones (arm64), signed with the debug key made on the spot: it installs next to
+      # the current app. Its debug symbols would make it seven times as big.
+      - name: Build the debug APK
+        env:
+          CARGO_PROFILE_DEV_STRIP: 'true'
+        run: npx tauri android build --debug --apk --ci --target aarch64 -- --locked
+      # The Android-only code, which the other jobs leave out.
+      - name: Check the native side
+        working-directory: src-tauri
+        env:
+          CC_aarch64_linux_android: aarch64-linux-android24-clang
+          AR_aarch64_linux_android: llvm-ar
+        run: cargo clippy --target aarch64-linux-android --locked -- -D warnings
+      - name: Keep the app
+        uses: actions/upload-artifact@v7
+        with:
+          name: harmony-ng-Android
+          path: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+          if-no-files-found: error
+          retention-days: 14

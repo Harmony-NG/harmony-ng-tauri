@@ -1,6 +1,15 @@
 //! Links out of the app open in the user's browser: the window only ever shows the bundled app.
 
-use tauri::Url;
+use tauri::plugin::Plugin;
+use tauri::{AppHandle, Url, Wry};
+use tauri_plugin_opener::OpenerExt;
+
+/// Without its script, which would open the page's links by a command the page may not call.
+pub fn plugin() -> impl Plugin<Wry> {
+    tauri_plugin_opener::Builder::new()
+        .open_js_links_on_click(false)
+        .build()
+}
 
 /// The bundled app's address: `tauri://localhost`, or `http(s)://tauri.localhost` on Windows and
 /// Android.
@@ -16,10 +25,14 @@ pub fn is_app_page(url: &Url) -> bool {
 }
 
 /// Web pages only: no other scheme may start a program.
-pub fn open_outside(url: &Url) {
+pub fn open_outside(app: &AppHandle, url: &Url) {
     if matches!(url.scheme(), "http" | "https") {
-        // Nothing to tell the user when the system has no browser.
-        let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
+        let (app, url) = (app.clone(), url.to_string());
+        // On Android this waits for the main thread, which is the one that asks.
+        tauri::async_runtime::spawn_blocking(move || {
+            // Nothing to tell the user when the system has no browser.
+            let _ = app.opener().open_url(url, None::<&str>);
+        });
     }
 }
 

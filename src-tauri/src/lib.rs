@@ -2,6 +2,8 @@
 //! bundled as the core builds it; `src/main.ts` runs before it and hands its requests to the Hub
 //! over to [`hub`].
 
+#[cfg(target_os = "android")]
+mod android;
 mod discovery;
 mod hub;
 mod links;
@@ -13,7 +15,10 @@ const BRIDGE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../dist/
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default().plugin(links::plugin());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android::multicast_plugin());
+    builder
         .manage(hub::Hubs::new().expect("no TLS verifier on this system"))
         .invoke_handler(tauri::generate_handler![
             hub::hub_page,
@@ -27,17 +32,18 @@ pub fn run() {
         ])
         .setup(|app| {
             let window = &app.config().app.windows[0];
+            let (from_link, from_new_window) = (app.handle().clone(), app.handle().clone());
             WebviewWindowBuilder::from_config(app, window)?
                 .initialization_script(BRIDGE)
-                .on_navigation(|url| {
+                .on_navigation(move |url| {
                     let own = links::is_app_page(url);
                     if !own {
-                        links::open_outside(url);
+                        links::open_outside(&from_link, url);
                     }
                     own
                 })
-                .on_new_window(|url, _| {
-                    links::open_outside(&url);
+                .on_new_window(move |url, _| {
+                    links::open_outside(&from_new_window, &url);
                     NewWindowResponse::Deny
                 })
                 // The web app's own files, such as a backup, go to the Downloads folder.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The canvas of the web app (app/ui, lib/design/tokens.css), behind the system bars. -->
+    <color name="canvas">#F6F8FB</color>
+</resources>
