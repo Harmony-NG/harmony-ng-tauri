@@ -131,7 +131,7 @@ describe('hubFetch', () => {
       body: btoa('{"ok":false}'),
     });
     const response = await fetchHub(`${HUB}/api/auth/me`, {
-      method: 'POST',
+      method: 'post',
       headers: { Authorization: 'Bearer pat_1' },
       body: '{}',
     });
@@ -141,7 +141,10 @@ describe('hubFetch', () => {
     expect(calls[1].args.request).toEqual({
       url: `${HUB}/api/auth/me`,
       method: 'POST',
-      headers: [['authorization', 'Bearer pat_1']],
+      headers: [
+        ['authorization', 'Bearer pat_1'],
+        ['content-type', 'text/plain;charset=UTF-8'],
+      ],
       body: '{}',
     });
     expect(response.status).toBe(401);
@@ -236,6 +239,15 @@ describe('HubSocket', () => {
     const closed = await connect();
     closed.tell({ type: 'closed', code: 1001, reason: 'restart' });
     expect(closed.heard).toEqual([[1001, 'restart']]);
+  });
+
+  test('closes with the code and reason the page gives', async () => {
+    const { socket, heard, tell } = await connect();
+    tell({ type: 'open' });
+    socket.close(1000, 'done');
+    await vi.waitFor(() => expect(heard).toEqual(['open', [1000, 'done']]));
+    const { id } = sent('hub_socket_open')[0].args;
+    expect(sent('hub_socket_close')[0].args).toEqual({ id, code: 1000, reason: 'done' });
   });
 
   test('says nothing more once the page closed it', async () => {

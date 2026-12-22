@@ -22,7 +22,7 @@ use tokio::sync::{mpsc, oneshot};
 use access::AllowedHubs;
 use http::{HubRequest, HubResponse};
 use jobs::Jobs;
-use socket::SocketEvent;
+use socket::{Outgoing, SocketEvent};
 
 /// What the web app is told. Never the address: a WebSocket's holds the token.
 #[derive(Debug, PartialEq, thiserror::Error)]
@@ -48,7 +48,7 @@ pub struct Hubs {
     http: reqwest::Client,
     tls: Arc<ClientConfig>,
     requests: Jobs<oneshot::Sender<()>>,
-    sockets: Jobs<mpsc::UnboundedSender<String>>,
+    sockets: Jobs<mpsc::UnboundedSender<Outgoing>>,
 }
 
 impl Hubs {
@@ -92,7 +92,7 @@ pub async fn hub_request(
 ) -> Result<HubResponse, HubError> {
     let url = hubs.allowed.check(&request.url)?;
     let (cancel, cancelled) = oneshot::channel();
-    let _running = hubs.requests.start(id, cancel);
+    let _running = hubs.requests.start(id, cancel).ok_or(HubError::Cancelled)?;
     tokio::select! {
         answer = http::send(&hubs.http, url, request) => answer,
         _ = cancelled => Err(HubError::Cancelled),
@@ -113,7 +113,10 @@ pub fn hub_socket_open(
 ) -> Result<(), HubError> {
     let url = hubs.allowed.check(&url)?;
     let (outgoing, queue) = mpsc::unbounded_channel();
-    let running = hubs.sockets.start(id, outgoing);
+    let running = hubs
+        .sockets
+        .start(id, outgoing)
+        .ok_or(HubError::Cancelled)?;
     let tls = hubs.tls.clone();
     tauri::async_runtime::spawn(async move {
         let _running = running;
@@ -130,11 +133,16 @@ pub fn hub_socket_open(
 #[tauri::command]
 pub fn hub_socket_send(hubs: State<'_, Hubs>, id: u32, text: String) {
     hubs.sockets.with(id, |outgoing| {
-        let _ = outgoing.send(text);
+        let _ = outgoing.send(Outgoing::Text(text));
     });
 }
 
 #[tauri::command]
-pub fn hub_socket_close(hubs: State<'_, Hubs>, id: u32) {
+pub fn hub_socket_close(hubs: State<'_, Hubs>, id: u32, code: Option<u16>, reason: String) {
+    if let Some(code) = code {
+        hubs.sockets.with(id, |outgoing| {
+            let _ = outgoing.send(Outgoing::Close { code, reason });
+        });
+    }
     hubs.sockets.end(id);
 }

@@ -21,6 +21,12 @@ async function requestHub(hubs: SavedHubs, url: string, init: RequestInit): Prom
   if (body != null && typeof body !== 'string') {
     throw new TypeError('A request to the Hub takes a text body');
   }
+  // As `fetch` would send it: the usual methods in capitals, a content type for a text.
+  const { method, headers } = new Request(url, {
+    method: init.method,
+    headers: init.headers,
+    body,
+  });
   await hubs.ready();
   signal?.throwIfAborted();
 
@@ -29,8 +35,8 @@ async function requestHub(hubs: SavedHubs, url: string, init: RequestInit): Prom
     id,
     request: {
       url,
-      method: init.method ?? 'GET',
-      headers: [...new Headers(init.headers)],
+      method,
+      headers: [...headers],
       body: body ?? null,
     },
   }).catch((error: unknown) => {
@@ -47,10 +53,10 @@ async function requestHub(hubs: SavedHubs, url: string, init: RequestInit): Prom
     signal?.addEventListener('abort', onAbort, { once: true });
   });
   try {
-    const { status, headers, body: content } = await Promise.race([answer, aborted]);
+    const { status, headers: received, body: content } = await Promise.race([answer, aborted]);
     // A Response refuses even an empty body with these.
     const empty = status === 204 || status === 205 || status === 304;
-    return new Response(empty ? null : decode(content), { status, headers });
+    return new Response(empty ? null : decode(content), { status, headers: received });
   } finally {
     if (onAbort) signal?.removeEventListener('abort', onAbort);
   }

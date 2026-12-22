@@ -6,6 +6,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 use tokio_tungstenite::accept_async;
 use tokio_tungstenite::tungstenite::protocol::{frame::coding::CloseCode, CloseFrame};
+use tokio_tungstenite::tungstenite::Message;
 
 async fn listen() -> (String, TcpListener) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -34,7 +35,7 @@ pub async fn answering(answer: &'static str) -> (String, oneshot::Receiver<Strin
     (base, received)
 }
 
-/// A WebSocket that sends each frame back, and closes on "bye".
+/// A WebSocket that sends each frame back, and closes on "bye", or without a code on "quit".
 pub async fn echoing() -> (String, oneshot::Receiver<String>) {
     let (base, listener) = listen().await;
     let (record, received) = oneshot::channel();
@@ -49,8 +50,28 @@ pub async fn echoing() -> (String, oneshot::Receiver<String>) {
                     reason: "restart".into(),
                 };
                 socket.close(Some(reason)).await.unwrap();
+            } else if message.to_text().is_ok_and(|text| text == "quit") {
+                socket.close(None).await.unwrap();
             } else if message.is_text() {
                 socket.send(message).await.unwrap();
+            }
+        }
+    });
+    (base, received)
+}
+
+/// A WebSocket that hands over the code and reason its client closes it with.
+pub async fn closed_by_client() -> (String, oneshot::Receiver<Option<(u16, String)>>) {
+    let (base, listener) = listen().await;
+    let (record, received) = oneshot::channel();
+    tokio::spawn(async move {
+        let (client, _) = listener.accept().await.unwrap();
+        let mut socket = accept_async(client).await.unwrap();
+        while let Some(Ok(message)) = socket.next().await {
+            if let Message::Close(frame) = message {
+                let frame = frame.map(|frame| (frame.code.into(), frame.reason.to_string()));
+                record.send(frame).unwrap();
+                return;
             }
         }
     });
