@@ -6,7 +6,7 @@ mod discovery;
 mod hub;
 mod links;
 
-use tauri::webview::{NewWindowResponse, PageLoadEvent};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{Manager, WebviewWindowBuilder};
 
 const BRIDGE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../dist/bridge.js"));
@@ -38,6 +38,11 @@ pub fn run() {
                 .on_new_window(|url, _| {
                     links::open_outside(&url);
                     NewWindowResponse::Deny
+                })
+                // The web app's own files, such as a backup, go to the Downloads folder.
+                .on_download(|_, event| match event {
+                    DownloadEvent::Requested { url, .. } => url.scheme() == "blob",
+                    _ => true,
                 })
                 .on_page_load(|window, page| {
                     // A reloaded page has lost the ids of its requests and sockets.

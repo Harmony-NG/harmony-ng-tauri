@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// The requests or sockets under way, by the id the page gave them. Each holds the sending half of
@@ -9,6 +9,8 @@ struct Table<H> {
     /// Tells two jobs of the same id apart: a reloaded page counts from the start again.
     started: u64,
     handles: HashMap<u32, (u64, H)>,
+    /// Ended before they started: the page's calls may arrive in another order than it made them.
+    ended_early: HashSet<u32>,
 }
 
 /// Held by a job's task: takes the job out of the table once the task is over.
@@ -23,22 +25,27 @@ impl<H> Default for Jobs<H> {
         Self(Arc::new(Mutex::new(Table {
             started: 0,
             handles: HashMap::new(),
+            ended_early: HashSet::new(),
         })))
     }
 }
 
 impl<H> Jobs<H> {
+    /// `None` when the page has ended this job already.
     #[must_use]
-    pub fn start(&self, id: u32, handle: H) -> Running<H> {
+    pub fn start(&self, id: u32, handle: H) -> Option<Running<H>> {
         let mut table = lock(&self.0);
+        if table.ended_early.remove(&id) {
+            return None;
+        }
         table.started += 1;
         let serial = table.started;
         table.handles.insert(id, (serial, handle));
-        Running {
+        Some(Running {
             table: self.0.clone(),
             id,
             serial,
-        }
+        })
     }
 
     pub fn with(&self, id: u32, act: impl FnOnce(&H)) {
@@ -48,11 +55,16 @@ impl<H> Jobs<H> {
     }
 
     pub fn end(&self, id: u32) {
-        lock(&self.0).handles.remove(&id);
+        let mut table = lock(&self.0);
+        if table.handles.remove(&id).is_none() {
+            table.ended_early.insert(id);
+        }
     }
 
     pub fn end_all(&self) {
-        lock(&self.0).handles.clear();
+        let mut table = lock(&self.0);
+        table.handles.clear();
+        table.ended_early.clear();
     }
 }
 
@@ -86,6 +98,18 @@ mod tests {
         assert_eq!(handle_of(&jobs, 1), Some("socket"));
         drop(running);
         assert_eq!(handle_of(&jobs, 1), None);
+    }
+
+    #[test]
+    fn a_job_ended_before_it_starts_does_not_start() {
+        let jobs = Jobs::default();
+        jobs.end(1);
+        assert!(jobs.start(1, "socket").is_none());
+        assert_eq!(handle_of(&jobs, 1), None);
+        // Of an old page, whose ids a new one uses again.
+        jobs.end(2);
+        jobs.end_all();
+        assert!(jobs.start(2, "new page").is_some());
     }
 
     #[test]
