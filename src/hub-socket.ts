@@ -34,12 +34,13 @@ export class HubSocket {
     if (this.readyState === HubSocket.OPEN) void invoke('hub_socket_send', { id: this.id, text });
   }
 
-  close(): void {
+  /** The page hears of its own close at once, with its code, without waiting for the Hub's answer. */
+  close(code?: number, reason = ''): void {
     if (this.readyState >= HubSocket.CLOSING) return;
     this.readyState = HubSocket.CLOSING;
-    void invoke('hub_socket_close', { id: this.id });
+    void invoke('hub_socket_close', { id: this.id, code: code ?? null, reason });
     // Later, as a browser does: the caller may still be setting its handlers.
-    queueMicrotask(() => this.ended(1005, ''));
+    queueMicrotask(() => this.ended(code ?? 1005, reason));
   }
 
   private async open(hubs: SavedHubs, url: string): Promise<void> {
