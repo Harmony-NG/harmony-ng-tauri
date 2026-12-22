@@ -6,7 +6,7 @@ It is one of the two official app projects agreed in [discussion #314](https://g
 
 ## Status
 
-A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, finds the Hubs announced on the network or connects to one by its address, and controls it, with live updates. It is not released yet. CI also builds it for Linux and Windows, where it has not been tried yet. Android comes next.
+A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, finds the Hubs announced on the network or connects to one by its address, and controls it, with live updates. It is not released yet. CI also builds it for Linux, where it has not been tried yet, and for Windows, where it controls a Hub. Android comes next.
 
 Known limit: the web app lets go of its connection while its window is hidden, and connects again when it is shown.
 
