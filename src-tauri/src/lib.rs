@@ -2,6 +2,7 @@
 //! bundled as the core builds it; `src/main.ts` runs before it and hands its requests to the Hub
 //! over to [`hub`].
 
+mod discovery;
 mod hub;
 mod links;
 
@@ -17,6 +18,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             hub::hub_page,
             hub::hub_allow,
+            discovery::hub_discover,
             hub::hub_request,
             hub::hub_cancel,
             hub::hub_socket_open,

@@ -1,5 +1,6 @@
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { findHubs } from './find-hubs.ts';
 import { hubFetch } from './hub-fetch.ts';
 import { HubSocket, type SocketEvent } from './hub-socket.ts';
 import { SAVED_HUBS_KEY, SavedHubs } from './saved-hubs.ts';
@@ -295,6 +296,35 @@ describe('HubSocket', () => {
     const { heard } = await connect('ws://192.168.1.21:8089/ws?token=pat_1');
     expect(heard).toEqual(['error', [1006, '']]);
     expect(sent('hub_socket_open')).toEqual([]);
+  });
+});
+
+describe('findHubs', () => {
+  test('lists the Hubs the native side found', async () => {
+    answers.hub_discover = () => [
+      { url: HUB, host: '192.168.1.20', name: 'Den', version: '4.0.1' },
+      { url: 'http://192.168.1.21:8089', host: '192.168.1.21', name: null, version: null },
+    ];
+    expect(await findHubs()).toEqual([
+      { url: HUB, host: '192.168.1.20', name: 'Den', version: '4.0.1' },
+      { url: 'http://192.168.1.21:8089', host: '192.168.1.21', name: null },
+    ]);
+  });
+
+  test('leaves nothing on the signal after the answer', async () => {
+    answers.hub_discover = () => [];
+    const { signal } = new AbortController();
+    const removed = vi.spyOn(signal, 'removeEventListener');
+    await findHubs(signal);
+    expect(removed).toHaveBeenCalledOnce();
+  });
+
+  test('stops waiting once the search is cancelled', async () => {
+    answers.hub_discover = () => new Promise(() => {});
+    const controller = new AbortController();
+    const found = findHubs(controller.signal);
+    controller.abort();
+    await expect(found).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
 

@@ -3,6 +3,7 @@ fn main() {
     let commands = tauri_build::AppManifest::new().commands(&[
         "hub_page",
         "hub_allow",
+        "hub_discover",
         "hub_request",
         "hub_cancel",
         "hub_socket_open",
