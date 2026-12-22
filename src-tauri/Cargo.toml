@@ -18,7 +18,7 @@ tauri-build = { version = "2.8", features = [] }
 [dependencies]
 base64 = "0.23"
 # Hub discovery. The same commit of the core as core.json, which scripts/build-ui.mjs checks.
-hng-core = { git = "https://github.com/Harmony-NG/harmony-ng", rev = "64a31a99bf31cbede5a919ca372383f6a6719ed3" }
+hng-core = { git = "https://github.com/Harmony-NG/harmony-ng", rev = "039f4374f9f95155ec30b8d26e84cca87e521de5" }
 # The addresses of this computer, to tell which one of a Hub is on its network.
 if-addrs = "0.15"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

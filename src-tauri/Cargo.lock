@@ -1666,7 +1666,7 @@ dependencies = [
 [[package]]
 name = "hng-core"
 version = "0.1.0"
-source = "git+https://github.com/Harmony-NG/harmony-ng?rev=64a31a99bf31cbede5a919ca372383f6a6719ed3#64a31a99bf31cbede5a919ca372383f6a6719ed3"
+source = "git+https://github.com/Harmony-NG/harmony-ng?rev=039f4374f9f95155ec30b8d26e84cca87e521de5#039f4374f9f95155ec30b8d26e84cca87e521de5"
 dependencies = [
  "flate2",
  "getrandom 0.4.4",
@@ -4275,7 +4275,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
