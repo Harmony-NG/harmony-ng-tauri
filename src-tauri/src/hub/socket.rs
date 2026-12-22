@@ -1,9 +1,11 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use rustls::ClientConfig;
 use serde::Serialize;
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{connect_async_tls_with_config, Connector};
@@ -11,6 +13,9 @@ use url::Url;
 
 /// The code a browser gives a connection lost, or never made.
 const ABNORMAL: u16 = 1006;
+
+/// How long a Hub that may be gone gets to take the closing frame.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -71,8 +76,7 @@ pub async fn run(
                     }
                 }
                 None => {
-                    // The Hub may be gone already.
-                    let _ = socket.close(None).await;
+                    let _ = timeout(CLOSE_TIMEOUT, socket.close(None)).await;
                     return;
                 }
             },
@@ -82,8 +86,6 @@ pub async fn run(
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use tokio::sync::mpsc::{self, UnboundedSender};
 
     use super::super::test_server::{self, header};
@@ -103,7 +105,7 @@ mod tests {
     }
 
     async fn next(events: &mut UnboundedReceiver<SocketEvent>) -> Option<SocketEvent> {
-        tokio::time::timeout(Duration::from_secs(5), events.recv())
+        timeout(Duration::from_secs(5), events.recv())
             .await
             .expect("no event")
     }

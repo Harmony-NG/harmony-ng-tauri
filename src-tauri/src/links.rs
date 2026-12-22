@@ -5,6 +5,9 @@ use tauri::Url;
 /// The bundled app's address: `tauri://localhost`, or `http(s)://tauri.localhost` on Windows and
 /// Android.
 pub fn is_app_page(url: &Url) -> bool {
+    if url.port().is_some() {
+        return false;
+    }
     match url.scheme() {
         "tauri" => url.host_str() == Some("localhost"),
         "http" | "https" => url.host_str() == Some("tauri.localhost"),
@@ -31,6 +34,7 @@ mod tests {
             ("http://tauri.localhost/", true),
             ("https://tauri.localhost/", true),
             ("tauri://elsewhere/", false),
+            ("http://tauri.localhost:9999/", false),
             ("http://192.168.1.20:8089/index.html", false),
             ("https://tauri.localhost.example.com/", false),
             ("file:///etc/hosts", false),

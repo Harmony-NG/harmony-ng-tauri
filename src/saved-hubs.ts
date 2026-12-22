@@ -29,7 +29,7 @@ function httpOrigin(address: string | URL): string | null {
  * app started: the web app deletes its token on a Hub after it forgot the address.
  */
 export class SavedHubs {
-  private readonly urls = new Set<string>();
+  private readonly origins = new Set<string>();
   private read: string | null = null;
   private allowed: Promise<void> = Promise.resolve();
 
@@ -37,7 +37,7 @@ export class SavedHubs {
   has(address: string | URL): boolean {
     this.refresh();
     const origin = httpOrigin(address);
-    return origin !== null && this.urls.has(origin);
+    return origin !== null && this.origins.has(origin);
   }
 
   /** Resolves once the native side knows these Hubs. */
@@ -47,8 +47,13 @@ export class SavedHubs {
 
   /** Adds Hubs: the saved ones, or the one the user just typed (the web app's `allowHub`). */
   allow(urls: string[]): Promise<void> {
-    for (const url of urls) this.urls.add(url);
-    this.allowed = invoke<void>('hub_allow', { urls }).catch(() => undefined);
+    for (const url of urls) {
+      const origin = httpOrigin(url);
+      if (origin !== null) this.origins.add(origin);
+    }
+    const allowed = invoke<void>('hub_allow', { urls }).catch(() => undefined);
+    // Also waits for the earlier calls, which may end after this one.
+    this.allowed = Promise.all([this.allowed, allowed]).then(() => undefined);
     return this.allowed;
   }
 

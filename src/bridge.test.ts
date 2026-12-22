@@ -65,6 +65,41 @@ describe('SavedHubs', () => {
     expect(hubs.has(`https://192.168.1.20:8089/health`)).toBe(false);
   });
 
+  test.each([
+    'http://192.168.1.20:8089/',
+    'HTTP://192.168.1.20:8089',
+    'http://192.168.1.20:8089/index.html',
+  ])('knows the Hub of %s by its origin', (url) => {
+    const hubs = new SavedHubs();
+    void hubs.allow([url]);
+    expect(hubs.has(`${HUB}/health`)).toBe(true);
+  });
+
+  test('knows a Hub on the default port', () => {
+    const hubs = new SavedHubs();
+    void hubs.allow(['https://Hub.example.com:443']);
+    expect(hubs.has('wss://hub.example.com/ws')).toBe(true);
+  });
+
+  test('is ready once every Hub is allowed, whichever call ends last', async () => {
+    let allowFirst: () => void = () => {};
+    answers.hub_allow = ({ urls }) =>
+      (urls as string[])[0] === HUB
+        ? new Promise<void>((resolve) => (allowFirst = resolve))
+        : undefined;
+    const hubs = new SavedHubs();
+    void hubs.allow([HUB]);
+    await vi.waitFor(() => expect(sent('hub_allow')).toHaveLength(1));
+    void hubs.allow(['https://hub.example.com']);
+
+    let ready = false;
+    const done = hubs.ready().then(() => (ready = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ready).toBe(false);
+    allowFirst();
+    await done;
+  });
+
   test('keeps a removed Hub, whose token is still to delete', () => {
     save(HUB);
     const hubs = new SavedHubs();
@@ -122,9 +157,9 @@ describe('hubFetch', () => {
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual(bytes);
   });
 
-  test('gives an answer without a body', async () => {
-    answers.hub_request = () => ({ status: 204, headers: [], body: '' });
-    expect((await fetchHub(`${HUB}/api/x`)).status).toBe(204);
+  test.each([204, 205, 304])('gives a %i answer, which has no body', async (status) => {
+    answers.hub_request = () => ({ status, headers: [], body: '' });
+    expect((await fetchHub(`${HUB}/api/x`)).status).toBe(status);
   });
 
   test('leaves the app files and other addresses to the page', async () => {
