@@ -37,6 +37,17 @@ afterEach(() => {
   localStorage.clear();
 });
 
+describe('newJobId', () => {
+  test('differs from one page to the next', async () => {
+    const first = (await import('./job-id.ts')).newJobId();
+    vi.resetModules();
+    const next = (await import('./job-id.ts')).newJobId();
+    expect(first).toMatch(/^\w+-1$/);
+    expect(next).toMatch(/^\w+-1$/);
+    expect(next).not.toBe(first);
+  });
+});
+
 describe('SavedHubs', () => {
   test('knows the Hubs the web app saved, and tells the native side before they are used', async () => {
     const hubs = new SavedHubs();

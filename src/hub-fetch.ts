@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { newJobId } from './job-id.ts';
 import type { SavedHubs } from './saved-hubs.ts';
 
 /** What `hub_request` answers (src-tauri/src/hub/http.rs). */
@@ -8,8 +9,6 @@ interface HubResponse {
   /** In base64. */
   body: string;
 }
-
-let lastId = 0;
 
 function decode(base64: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
@@ -30,7 +29,7 @@ async function requestHub(hubs: SavedHubs, url: string, init: RequestInit): Prom
   await hubs.ready();
   signal?.throwIfAborted();
 
-  const id = (lastId += 1);
+  const id = newJobId();
   const answer = invoke<HubResponse>('hub_request', {
     id,
     request: {
