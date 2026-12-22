@@ -1,31 +1,32 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-/// The requests or sockets under way, by the id the page gave them. Each holds the sending half of
-/// a channel to its task: dropping it ends the task.
+/// How many of the jobs ended before they started are remembered: the calls that overtook the
+/// start are at most a moment ahead of it.
+const MAX_ENDED_EARLY: usize = 32;
+
+/// The requests or sockets under way, by the id the page gave them, which no other page gives
+/// (src/job-id.ts). Each holds the sending half of a channel to its task: dropping it ends the task.
 pub struct Jobs<H>(Arc<Mutex<Table<H>>>);
 
 struct Table<H> {
-    /// Tells two jobs of the same id apart: a reloaded page counts from the start again.
-    started: u64,
-    handles: HashMap<u32, (u64, H)>,
-    /// Ended before they started: the page's calls may arrive in another order than it made them.
-    ended_early: HashSet<u32>,
+    handles: HashMap<String, H>,
+    /// Ended before they started, the latest last: the page's calls may arrive in another order
+    /// than it made them. Also those that ended by themselves just before the page ended them.
+    ended_early: VecDeque<String>,
 }
 
 /// Held by a job's task: takes the job out of the table once the task is over.
 pub struct Running<H> {
     table: Arc<Mutex<Table<H>>>,
-    id: u32,
-    serial: u64,
+    id: String,
 }
 
 impl<H> Default for Jobs<H> {
     fn default() -> Self {
         Self(Arc::new(Mutex::new(Table {
-            started: 0,
             handles: HashMap::new(),
-            ended_early: HashSet::new(),
+            ended_early: VecDeque::new(),
         })))
     }
 }
@@ -33,47 +34,43 @@ impl<H> Default for Jobs<H> {
 impl<H> Jobs<H> {
     /// `None` when the page has ended this job already.
     #[must_use]
-    pub fn start(&self, id: u32, handle: H) -> Option<Running<H>> {
+    pub fn start(&self, id: String, handle: H) -> Option<Running<H>> {
         let mut table = lock(&self.0);
-        if table.ended_early.remove(&id) {
+        if table.ended_early.contains(&id) {
             return None;
         }
-        table.started += 1;
-        let serial = table.started;
-        table.handles.insert(id, (serial, handle));
+        table.handles.insert(id.clone(), handle);
         Some(Running {
             table: self.0.clone(),
             id,
-            serial,
         })
     }
 
-    pub fn with(&self, id: u32, act: impl FnOnce(&H)) {
-        if let Some((_, handle)) = lock(&self.0).handles.get(&id) {
+    pub fn with(&self, id: &str, act: impl FnOnce(&H)) {
+        if let Some(handle) = lock(&self.0).handles.get(id) {
             act(handle);
         }
     }
 
-    pub fn end(&self, id: u32) {
+    pub fn end(&self, id: &str) {
         let mut table = lock(&self.0);
-        if table.handles.remove(&id).is_none() {
-            table.ended_early.insert(id);
+        if table.handles.remove(id).is_some() {
+            return;
+        }
+        table.ended_early.push_back(id.to_owned());
+        if table.ended_early.len() > MAX_ENDED_EARLY {
+            table.ended_early.pop_front();
         }
     }
 
     pub fn end_all(&self) {
-        let mut table = lock(&self.0);
-        table.handles.clear();
-        table.ended_early.clear();
+        lock(&self.0).handles.clear();
     }
 }
 
 impl<H> Drop for Running<H> {
     fn drop(&mut self) {
-        let mut table = lock(&self.table);
-        if matches!(table.handles.get(&self.id), Some((serial, _)) if *serial == self.serial) {
-            table.handles.remove(&self.id);
-        }
+        lock(&self.table).handles.remove(&self.id);
     }
 }
 
@@ -85,40 +82,45 @@ fn lock<H>(table: &Mutex<Table<H>>) -> MutexGuard<'_, Table<H>> {
 mod tests {
     use super::*;
 
-    fn handle_of(jobs: &Jobs<&'static str>, id: u32) -> Option<&'static str> {
-        let mut found = None;
-        jobs.with(id, |handle| found = Some(*handle));
+    fn is_running(jobs: &Jobs<()>, id: &str) -> bool {
+        let mut found = false;
+        jobs.with(id, |()| found = true);
         found
     }
 
     #[test]
     fn a_job_leaves_the_table_when_its_task_is_over() {
         let jobs = Jobs::default();
-        let running = jobs.start(1, "socket");
-        assert_eq!(handle_of(&jobs, 1), Some("socket"));
+        let running = jobs.start("a-1".into(), ());
+        assert!(is_running(&jobs, "a-1"));
         drop(running);
-        assert_eq!(handle_of(&jobs, 1), None);
+        assert!(!is_running(&jobs, "a-1"));
     }
 
     #[test]
     fn a_job_ended_before_it_starts_does_not_start() {
         let jobs = Jobs::default();
-        jobs.end(1);
-        assert!(jobs.start(1, "socket").is_none());
-        assert_eq!(handle_of(&jobs, 1), None);
-        // Of an old page, whose ids a new one uses again.
-        jobs.end(2);
-        jobs.end_all();
-        assert!(jobs.start(2, "new page").is_some());
+        jobs.end("a-1");
+        assert!(jobs.start("a-1".into(), ()).is_none());
+        assert!(!is_running(&jobs, "a-1"));
     }
 
     #[test]
-    fn a_job_that_ends_late_leaves_the_one_that_took_its_id() {
+    fn the_last_calls_of_a_page_leave_the_next_one_alone() {
         let jobs = Jobs::default();
-        let before_reload = jobs.start(1, "old page");
+        let _before_reload = jobs.start("a-1".into(), ());
         jobs.end_all();
-        let _after_reload = jobs.start(1, "new page");
-        drop(before_reload);
-        assert_eq!(handle_of(&jobs, 1), Some("new page"));
+        jobs.end("a-1");
+        assert!(jobs.start("b-1".into(), ()).is_some());
+    }
+
+    #[test]
+    fn only_the_latest_early_ends_are_remembered() {
+        let jobs: Jobs<()> = Jobs::default();
+        for job in 0..=MAX_ENDED_EARLY {
+            jobs.end(&format!("a-{job}"));
+        }
+        assert_eq!(lock(&jobs.0).ended_early.len(), MAX_ENDED_EARLY);
+        assert!(jobs.start(format!("a-{MAX_ENDED_EARLY}"), ()).is_none());
     }
 }
