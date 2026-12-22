@@ -6,8 +6,8 @@ mod discovery;
 mod hub;
 mod links;
 
-use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
-use tauri::{Manager, WebviewWindowBuilder};
+use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::WebviewWindowBuilder;
 
 const BRIDGE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../dist/bridge.js"));
 
@@ -16,6 +16,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(hub::Hubs::new().expect("no TLS verifier on this system"))
         .invoke_handler(tauri::generate_handler![
+            hub::hub_page,
             hub::hub_allow,
             discovery::hub_discover,
             hub::hub_request,
@@ -43,12 +44,6 @@ pub fn run() {
                 .on_download(|_, event| match event {
                     DownloadEvent::Requested { url, .. } => url.scheme() == "blob",
                     _ => true,
-                })
-                .on_page_load(|window, page| {
-                    // A reloaded page has lost the ids of its requests and sockets.
-                    if page.event() == PageLoadEvent::Started {
-                        window.state::<hub::Hubs>().end_all();
-                    }
                 })
                 .build()?;
             Ok(())

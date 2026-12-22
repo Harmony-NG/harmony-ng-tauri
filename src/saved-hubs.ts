@@ -15,10 +15,12 @@ function readUrls(text: string): string[] {
   }
 }
 
-/** `ws://hub:8089` is on the Hub at `http://hub:8089`. */
+/** `ws://hub:8089` is on the Hub at `http://hub:8089`; null for anything but a web address. */
 function httpOrigin(address: string | URL): string | null {
   try {
-    return new URL(String(address).replace(/^ws/i, 'http')).origin;
+    const url = new URL(String(address).replace(/^ws/i, 'http'));
+    // The origin of any other address is the text "null", the same for all of them.
+    return /^https?:$/.test(url.protocol) ? url.origin : null;
   } catch {
     return null;
   }

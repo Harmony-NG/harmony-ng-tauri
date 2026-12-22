@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { untilAborted } from './until-aborted.ts';
 
 /** A Hub announced on the network (src-tauri/src/discovery.rs), as app/ui lists the Hubs found. */
 export interface FoundHub {
@@ -15,9 +16,6 @@ export async function findHubs(signal?: AbortSignal): Promise<FoundHub[]> {
     invoke<{ url: string; host: string; name: string | null; version: string | null }[]>(
       'hub_discover',
     );
-  const aborted = new Promise<never>((_, reject) =>
-    signal?.addEventListener('abort', () => reject(signal.reason), { once: true }),
-  );
-  const hubs = await Promise.race([found, aborted]);
+  const hubs = await untilAborted(found, signal);
   return hubs.map(({ version, ...hub }) => (version === null ? hub : { ...hub, version }));
 }
