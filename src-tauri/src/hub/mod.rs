@@ -21,7 +21,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use access::AllowedHubs;
 use http::{HubRequest, HubResponse};
-use jobs::Jobs;
+use jobs::{JobId, Jobs};
 use socket::{Outgoing, SocketEvent};
 
 /// What the web app is told. Never the address: a WebSocket's holds the token.
@@ -47,8 +47,16 @@ pub struct Hubs {
     allowed: AllowedHubs,
     http: reqwest::Client,
     tls: Arc<ClientConfig>,
-    requests: Jobs<oneshot::Sender<()>>,
-    sockets: Jobs<mpsc::UnboundedSender<Outgoing>>,
+    jobs: Jobs<Job>,
+}
+
+/// The way from the page to a task.
+enum Job {
+    /// Only held: dropping it cancels the request.
+    Request {
+        _cancel: oneshot::Sender<()>,
+    },
+    Socket(mpsc::UnboundedSender<Outgoing>),
 }
 
 impl Hubs {
@@ -66,15 +74,15 @@ impl Hubs {
             allowed: AllowedHubs::default(),
             http: http::client(tls.clone())?,
             tls: Arc::new(tls),
-            requests: Jobs::default(),
-            sockets: Jobs::default(),
+            jobs: Jobs::default(),
         })
     }
+}
 
-    pub fn end_all(&self) {
-        self.requests.end_all();
-        self.sockets.end_all();
-    }
+/// Called by each page as it loads.
+#[tauri::command]
+pub fn hub_page(hubs: State<'_, Hubs>, page: String) {
+    hubs.jobs.open_page(&page);
 }
 
 /// Adds Hubs to those reachable until the app is closed. A Hub the user has just removed or moved
@@ -87,12 +95,15 @@ pub fn hub_allow(hubs: State<'_, Hubs>, urls: Vec<String>) {
 #[tauri::command]
 pub async fn hub_request(
     hubs: State<'_, Hubs>,
-    id: String,
+    id: JobId,
     request: HubRequest,
 ) -> Result<HubResponse, HubError> {
     let url = hubs.allowed.check(&request.url)?;
     let (cancel, cancelled) = oneshot::channel();
-    let _running = hubs.requests.start(id, cancel).ok_or(HubError::Cancelled)?;
+    let _running = hubs
+        .jobs
+        .start(id, Job::Request { _cancel: cancel })
+        .ok_or(HubError::Cancelled)?;
     tokio::select! {
         answer = http::send(&hubs.http, url, request) => answer,
         _ = cancelled => Err(HubError::Cancelled),
@@ -100,22 +111,22 @@ pub async fn hub_request(
 }
 
 #[tauri::command]
-pub fn hub_cancel(hubs: State<'_, Hubs>, id: String) {
-    hubs.requests.end(&id);
+pub fn hub_cancel(hubs: State<'_, Hubs>, id: JobId) {
+    hubs.jobs.end(&id);
 }
 
 #[tauri::command]
 pub fn hub_socket_open(
     hubs: State<'_, Hubs>,
-    id: String,
+    id: JobId,
     url: String,
     events: Channel<SocketEvent>,
 ) -> Result<(), HubError> {
     let url = hubs.allowed.check(&url)?;
     let (outgoing, queue) = mpsc::unbounded_channel();
     let running = hubs
-        .sockets
-        .start(id, outgoing)
+        .jobs
+        .start(id, Job::Socket(outgoing))
         .ok_or(HubError::Cancelled)?;
     let tls = hubs.tls.clone();
     tauri::async_runtime::spawn(async move {
@@ -131,18 +142,22 @@ pub fn hub_socket_open(
 
 /// A frame for a socket that has closed is dropped, as a browser does.
 #[tauri::command]
-pub fn hub_socket_send(hubs: State<'_, Hubs>, id: String, text: String) {
-    hubs.sockets.with(&id, |outgoing| {
-        let _ = outgoing.send(Outgoing::Text(text));
+pub fn hub_socket_send(hubs: State<'_, Hubs>, id: JobId, text: String) {
+    hubs.jobs.with(&id, |job| {
+        if let Job::Socket(outgoing) = job {
+            let _ = outgoing.send(Outgoing::Text(text));
+        }
     });
 }
 
 #[tauri::command]
-pub fn hub_socket_close(hubs: State<'_, Hubs>, id: String, code: Option<u16>, reason: String) {
+pub fn hub_socket_close(hubs: State<'_, Hubs>, id: JobId, code: Option<u16>, reason: String) {
     if let Some(code) = code {
-        hubs.sockets.with(&id, |outgoing| {
-            let _ = outgoing.send(Outgoing::Close { code, reason });
+        hubs.jobs.with(&id, |job| {
+            if let Job::Socket(outgoing) = job {
+                let _ = outgoing.send(Outgoing::Close { code, reason });
+            }
         });
     }
-    hubs.sockets.end(&id);
+    hubs.jobs.end(&id);
 }

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hubFetch } from './hub-fetch.ts';
 import { HubSocket, type SocketEvent } from './hub-socket.ts';
 import { SAVED_HUBS_KEY, SavedHubs } from './saved-hubs.ts';
+import { untilAborted } from './until-aborted.ts';
 
 const HUB = 'http://192.168.1.20:8089';
 
@@ -41,9 +42,8 @@ describe('newJobId', () => {
     const first = (await import('./job-id.ts')).newJobId();
     vi.resetModules();
     const next = (await import('./job-id.ts')).newJobId();
-    expect(first).toMatch(/^\w+-1$/);
-    expect(next).toMatch(/^\w+-1$/);
-    expect(next).not.toBe(first);
+    expect([first.serial, next.serial]).toEqual([1, 1]);
+    expect(next.page).not.toBe(first.page);
   });
 });
 
@@ -109,6 +109,12 @@ describe('SavedHubs', () => {
     expect(ready).toBe(false);
     allowFirst();
     await done;
+  });
+
+  test('takes only web addresses for Hubs', () => {
+    save('data:text/plain,damaged');
+    const hubs = new SavedHubs();
+    expect(hubs.has('data:image/png;base64,AAAA')).toBe(false);
   });
 
   test('keeps a removed Hub, whose token is still to delete', () => {
@@ -261,6 +267,21 @@ describe('HubSocket', () => {
     expect(sent('hub_socket_close')[0].args).toEqual({ id, code: 1000, reason: 'done' });
   });
 
+  test.each([
+    [1005, '', 'InvalidAccessError'],
+    [2999, '', 'InvalidAccessError'],
+    [1000, 'é'.repeat(62), 'SyntaxError'],
+  ])(
+    'refuses to close with %i and a reason of "%s", as a browser does',
+    async (code, reason, name) => {
+      const { socket } = await connect();
+      expect(() => socket.close(code, reason)).toThrow(expect.objectContaining({ name }));
+      expect(sent('hub_socket_close')).toEqual([]);
+      socket.close(3000, 'é'.repeat(61));
+      expect(sent('hub_socket_close')).toHaveLength(1);
+    },
+  );
+
   test('says nothing more once the page closed it', async () => {
     const { socket, heard, tell } = await connect();
     tell({ type: 'open' });
@@ -274,5 +295,18 @@ describe('HubSocket', () => {
     const { heard } = await connect('ws://192.168.1.21:8089/ws?token=pat_1');
     expect(heard).toEqual(['error', [1006, '']]);
     expect(sent('hub_socket_open')).toEqual([]);
+  });
+});
+
+describe('untilAborted', () => {
+  test('leaves nothing on the signal once the work is done, or has failed', async () => {
+    const { signal } = new AbortController();
+    const added = vi.spyOn(signal, 'addEventListener');
+    const removed = vi.spyOn(signal, 'removeEventListener');
+    await untilAborted(Promise.resolve(1), signal);
+    await expect(untilAborted(Promise.reject(new Error('off')), signal)).rejects.toThrow('off');
+    const listeners = (calls: unknown[][]) => calls.map(([, listener]) => listener);
+    expect(listeners(added.mock.calls)).toHaveLength(2);
+    expect(listeners(removed.mock.calls)).toEqual(listeners(added.mock.calls));
   });
 });

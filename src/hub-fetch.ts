@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { newJobId } from './job-id.ts';
 import type { SavedHubs } from './saved-hubs.ts';
+import { untilAborted } from './until-aborted.ts';
 
 /** What `hub_request` answers (src-tauri/src/hub/http.rs). */
 interface HubResponse {
@@ -43,22 +44,11 @@ async function requestHub(hubs: SavedHubs, url: string, init: RequestInit): Prom
     throw new TypeError(String(error));
   });
 
-  let onAbort: (() => void) | undefined;
-  const aborted = new Promise<never>((_, reject) => {
-    onAbort = () => {
-      void invoke('hub_cancel', { id });
-      reject(signal?.reason);
-    };
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-  try {
-    const { status, headers: received, body: content } = await Promise.race([answer, aborted]);
-    // A Response refuses even an empty body with these.
-    const empty = status === 204 || status === 205 || status === 304;
-    return new Response(empty ? null : decode(content), { status, headers: received });
-  } finally {
-    if (onAbort) signal?.removeEventListener('abort', onAbort);
-  }
+  const cancel = () => void invoke('hub_cancel', { id });
+  const { status, headers: received, body: content } = await untilAborted(answer, signal, cancel);
+  // A Response refuses even an empty body with these.
+  const empty = status === 204 || status === 205 || status === 304;
+  return new Response(empty ? null : decode(content), { status, headers: received });
 }
 
 /**
