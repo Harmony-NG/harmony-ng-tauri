@@ -4,10 +4,15 @@
  * the native side, which sends no `Origin`. Everything else keeps the webview's own, which the
  * content security policy limits to the app's files, Tauri and the online catalogues.
  */
+import { invoke } from '@tauri-apps/api/core';
 import { findHubs } from './find-hubs.ts';
 import { hubFetch } from './hub-fetch.ts';
 import { HubSocket } from './hub-socket.ts';
+import { page } from './job-id.ts';
 import { SavedHubs } from './saved-hubs.ts';
+
+// Ends what the page before a reload left open.
+void invoke('hub_page', { page });
 
 const hubs = new SavedHubs();
 

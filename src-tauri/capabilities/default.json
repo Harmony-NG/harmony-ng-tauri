@@ -4,6 +4,7 @@
   "description": "The app window: only the Hub transport of src/hub and Hub discovery, and no Tauri API.",
   "windows": ["main"],
   "permissions": [
+    "allow-hub-page",
     "allow-hub-allow",
     "allow-hub-discover",
     "allow-hub-request",

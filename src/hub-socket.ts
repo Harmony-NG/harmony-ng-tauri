@@ -35,11 +35,17 @@ export class HubSocket {
 
   /** The page hears of its own close at once, with its code, without waiting for the Hub's answer. */
   close(code?: number, reason = ''): void {
+    if (code !== undefined && code !== 1000 && !(code >= 3000 && code <= 4999)) {
+      throw new DOMException(`A page cannot close with the code ${code}`, 'InvalidAccessError');
+    }
+    if (new TextEncoder().encode(reason).length > 123) {
+      throw new DOMException('The reason is longer than 123 bytes', 'SyntaxError');
+    }
     if (this.readyState >= HubSocket.CLOSING) return;
     this.readyState = HubSocket.CLOSING;
     void invoke('hub_socket_close', { id: this.id, code: code ?? null, reason });
     // Later, as a browser does: the caller may still be setting its handlers.
-    queueMicrotask(() => this.ended(code ?? 1005, reason));
+    queueMicrotask(() => this.ended(code ?? 1005, code === undefined ? '' : reason));
   }
 
   private async open(hubs: SavedHubs, url: string): Promise<void> {
