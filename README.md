@@ -6,18 +6,20 @@ It is one of the two official app projects agreed in [discussion #314](https://g
 
 ## Status
 
-A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, finds the Hubs announced on the network or connects to one by its address, and controls it, with live updates. It is not released yet. Windows, Linux and Android come next.
+A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, finds the Hubs announced on the network or connects to one by its address, and controls it, with live updates. It is not released yet. CI also builds it for Linux, where it has not been tried yet, and for Windows, where it controls a Hub. Android comes next.
 
 Known limit: the web app lets go of its connection while its window is hidden, and connects again when it is shown.
 
 ## Build it
 
-You need Node.js 22.22 or later, Rust and, on macOS, the Xcode command line tools.
+You need Node.js 22.22 or later, Rust, and the system's WebView with its build tools: on macOS the Xcode command line tools, on Linux `libwebkit2gtk-4.1-dev`, `libgtk-3-dev` and `librsvg2-dev`, on Windows the Microsoft C++ build tools (WebView2 comes with Windows 10 and 11).
 
 ```sh
 npm ci
 npm run dev   # the app, in a debug build
-npm run app   # src-tauri/target/release/bundle/macos/Harmony-NG.app
+npm run app   # macOS: src-tauri/target/release/bundle/macos/Harmony-NG.app
+npx tauri build --bundles deb   # Linux: a .deb in src-tauri/target/release/bundle/deb
+npx tauri build --no-bundle     # Windows: src-tauri/target/release/harmony-ng.exe
 ```
 
 `npm run fake-hub` starts a simulated Hub on `127.0.0.1:8089` and prints each request it gets. With `-- --password <password>` it asks for a sign-in as `admin`. Type `down`, `up`, `start 1001` or `off` to change its state.
