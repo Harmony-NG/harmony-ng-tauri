@@ -9,6 +9,7 @@ mod desktop;
 
 use std::fs::File;
 use std::io::{self, ErrorKind, Write};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use base64::prelude::{Engine, BASE64_STANDARD};
@@ -41,16 +42,18 @@ impl From<io::Error> for SaveError {
     }
 }
 
+type Close = dyn FnOnce(bool) -> io::Result<()> + Send;
+
 /// A file being written. Dropped before [`NewFile::finish`], it is removed: half a backup is of no
 /// use, and holds secrets all the same.
 struct NewFile {
     file: File,
     /// Told whether to keep the file.
-    close: Option<Box<dyn FnOnce(bool) + Send>>,
+    close: Option<Box<Close>>,
 }
 
 impl NewFile {
-    fn new(file: File, close: impl FnOnce(bool) + Send + 'static) -> Self {
+    fn new(file: File, close: impl FnOnce(bool) -> io::Result<()> + Send + 'static) -> Self {
         Self {
             file,
             close: Some(Box::new(close)),
@@ -59,23 +62,18 @@ impl NewFile {
 
     fn finish(mut self) -> io::Result<()> {
         // Some systems only say here that the disk is full, and some places cannot say.
-        let synced = match self.file.sync_all() {
+        match self.file.sync_all() {
             Err(error)
-                if matches!(
+                if !matches!(
                     error.kind(),
                     ErrorKind::InvalidInput | ErrorKind::Unsupported
                 ) =>
             {
-                Ok(())
+                return Err(error);
             }
-            synced => synced,
-        };
-        if synced.is_ok() {
-            if let Some(close) = self.close.take() {
-                close(true);
-            }
+            _ => {}
         }
-        synced
+        self.close.take().map_or(Ok(()), |close| close(true))
     }
 }
 
@@ -84,18 +82,38 @@ impl Drop for NewFile {
         if let Some(close) = self.close.take() {
             // Emptied first: Android may refuse to remove it.
             let _ = self.file.set_len(0);
-            close(false);
+            let _ = close(false);
         }
     }
 }
 
 /// The one file being saved, if any.
 #[derive(Default)]
-pub struct Saving(Mutex<Option<NewFile>>);
+pub struct Saving {
+    current: Mutex<Option<NewFile>>,
+    /// How many times a page gave up: a dialog it left open then answers for nothing.
+    aborts: AtomicUsize,
+}
 
 impl Saving {
     fn current(&self) -> MutexGuard<'_, Option<NewFile>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.current.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps the file the user chose, unless the page that asked gave up since `aborts`.
+    fn start(&self, new: NewFile, aborts: usize) -> bool {
+        let mut current = self.current();
+        let wanted = self.aborts.load(Ordering::Relaxed) == aborts;
+        if wanted {
+            *current = Some(new);
+        }
+        wanted
+    }
+
+    fn abort(&self) {
+        let mut current = self.current();
+        self.aborts.fetch_add(1, Ordering::Relaxed);
+        *current = None;
     }
 
     fn write(&self, content: &[u8]) -> Result<(), SaveError> {
@@ -121,10 +139,9 @@ pub async fn save_file_open(
     saving: State<'_, Saving>,
     name: String,
 ) -> Result<bool, SaveError> {
+    let aborts = saving.aborts.load(Ordering::Relaxed);
     let new = system::choose(window, name).await?;
-    let chosen = new.is_some();
-    *saving.current() = new;
-    Ok(chosen)
+    Ok(new.is_some_and(|new| saving.start(new, aborts)))
 }
 
 /// Adds a part of the content, in base64.
@@ -144,7 +161,7 @@ pub fn save_file_finish(saving: State<'_, Saving>) -> Result<(), SaveError> {
 /// Gives up the file being saved: called by each page as it loads, for the one before.
 #[tauri::command(async)]
 pub fn save_file_abort(saving: State<'_, Saving>) {
-    *saving.current() = None;
+    saving.abort();
 }
 
 #[cfg(test)]
@@ -161,12 +178,14 @@ mod tests {
         let closed = path.clone();
         let new = NewFile::new(open(&path).unwrap(), move |keep| {
             if keep {
-                fs::rename(&closed, closed.with_extension("kept")).unwrap();
+                fs::rename(&closed, closed.with_extension("kept"))
             } else {
-                fs::remove_file(closed).unwrap();
+                fs::remove_file(closed)
             }
         });
-        (Saving(Mutex::new(Some(new))), path)
+        let saving = Saving::default();
+        assert!(saving.start(new, 0));
+        (saving, path)
     }
 
     #[test]
@@ -185,7 +204,17 @@ mod tests {
     fn a_file_given_up_is_removed() {
         let (saving, path) = saving("given-up", |path| File::create(path));
         saving.write(b"half").unwrap();
-        *saving.current() = None;
+        saving.abort();
+        assert!(!path.exists());
+        assert_eq!(saving.finish(), Err(SaveError::Failed));
+    }
+
+    #[test]
+    fn a_file_chosen_after_the_page_gave_up_is_removed() {
+        let (saving, path) = saving("late", |path| File::create(path));
+        let late = saving.current().take().unwrap();
+        saving.abort();
+        assert!(!saving.start(late, 0));
         assert!(!path.exists());
         assert_eq!(saving.finish(), Err(SaveError::Failed));
     }

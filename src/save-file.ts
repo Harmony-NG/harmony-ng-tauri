@@ -15,9 +15,18 @@ async function base64(part: Blob): Promise<string> {
   return btoa(text);
 }
 
+/** What a `data:` address holds: the content security policy lets no `fetch` read it. */
+function dataFile(url: string): Blob {
+  const comma = url.indexOf(',');
+  const content = decodeURIComponent(url.slice(comma + 1));
+  if (!/;\s*base64$/i.test(url.slice(0, comma))) return new Blob([content]);
+  return new Blob([Uint8Array.from(atob(content), (char) => char.charCodeAt(0))]);
+}
+
 /** Writes the file where the user chooses; the native side removes one that is not finished. */
-async function save(name: string, file: Blob): Promise<SaveResult> {
+async function save(name: string, from: Blob | string): Promise<SaveResult> {
   try {
+    const file = typeof from === 'string' ? dataFile(from) : from;
     if (!(await invoke<boolean>('save_file_open', { name }))) return 'cancelled';
     for (let at = 0; at < file.size; at += PART_BYTES) {
       const content = await base64(file.slice(at, at + PART_BYTES));
@@ -26,15 +35,16 @@ async function save(name: string, file: Blob): Promise<SaveResult> {
     await invoke('save_file_finish');
     return 'saved';
   } catch (error) {
-    void invoke('save_file_abort');
+    // Before the next file, whose dialog it would otherwise give up.
+    await invoke('save_file_abort').catch(() => {});
     return error === 'full' || error === 'refused' ? error : 'failed';
   }
 }
 
 /**
  * Takes over the files the web app hands to the browser's download, by a click on a link to a Blob
- * (app/ui, features/settings/backup/save-file.ts): Android's webview drops them, and the others
- * would not ask where to write.
+ * (app/ui, features/settings/backup/save-file.ts) or a `data:` address: Android's webview drops
+ * them, and the others would not ask where to write.
  */
 export function saveFiles(): void {
   const files = new Map<string, Blob>();
@@ -51,11 +61,29 @@ export function saveFiles(): void {
     files.delete(url);
     revokeObjectURL.call(URL, url);
   };
-  HTMLAnchorElement.prototype.click = function () {
-    const file = this.download ? files.get(this.href) : undefined;
-    if (!file) return click.call(this);
-    const { download } = this;
+
+  /** Whether the link gives a file, which is then saved. */
+  const take = (link: HTMLAnchorElement): boolean => {
+    const { href } = link;
+    const file = files.get(href) ?? (href.startsWith('data:') ? href : undefined);
+    if (!file || !link.hasAttribute('download')) return false;
+    const name = link.download || 'download';
     // One at a time: the native side has one file open.
-    last = last.then(async () => showNotice(saveMessage(await save(download, file))));
+    last = last.then(async () => showNotice(saveMessage(await save(name, file))));
+    return true;
   };
+
+  // A link outside the document, as the web app's, sends its click to nobody else.
+  HTMLAnchorElement.prototype.click = function () {
+    if (!take(this)) click.call(this);
+  };
+  // A tap, or an event a script made.
+  document.addEventListener(
+    'click',
+    (event) => {
+      const link = event.target instanceof Element && event.target.closest('a');
+      if (link && !event.defaultPrevented && take(link)) event.preventDefault();
+    },
+    true,
+  );
 }

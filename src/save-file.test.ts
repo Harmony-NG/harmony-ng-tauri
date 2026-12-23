@@ -102,6 +102,20 @@ test('saves one file at a time', async () => {
   await vi.waitFor(() => expect(notice()).toContain('Cancelled'));
 });
 
+test.each([
+  ['data:text/plain;base64,w6k=', 'é'],
+  ['data:text/plain,a%20%C3%A9', 'a é'],
+])('saves the file of a link the user taps: %s', async (url, content) => {
+  document.body.innerHTML = `<a download="file.txt" href="${url}"><b>Save</b></a>`;
+  const tap = new MouseEvent('click', { bubbles: true, cancelable: true });
+  document.querySelector('b')!.dispatchEvent(tap);
+  await vi.waitFor(() => expect(notice()).toBe('File saved.'));
+  expect(tap.defaultPrevented).toBe(true);
+  expect(calls).toEqual(['save_file_open file.txt', 'save_file_write', 'save_file_finish']);
+  const bytes = Uint8Array.from(parts.join(''), (char) => char.charCodeAt(0));
+  expect(new TextDecoder().decode(bytes)).toBe(content);
+});
+
 test('leaves every other link to the browser', () => {
   const link = document.createElement('a');
   link.href = 'https://example.com/';

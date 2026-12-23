@@ -1,4 +1,6 @@
-use std::fs::{self, File};
+use std::fs;
+use std::io::{self, ErrorKind};
+use std::path::Path;
 
 use rfd::AsyncFileDialog;
 use tauri::plugin::{Builder, TauriPlugin};
@@ -32,11 +34,50 @@ pub async fn choose(window: WebviewWindow, name: String) -> Result<Option<NewFil
     let Some(chosen) = dialog.await.map_err(|_| SaveError::Failed)?.await else {
         return Ok(None);
     };
-    let path = chosen.path().to_owned();
-    let file = File::create(&path)?;
-    Ok(Some(NewFile::new(file, move |keep| {
-        if !keep {
-            let _ = fs::remove_file(path);
+    Ok(Some(replace(chosen.path())?))
+}
+
+/// Writes next to the file, which is only replaced once the new one is whole: until then, an
+/// earlier backup stays as it was.
+fn replace(path: &Path) -> io::Result<NewFile> {
+    // The file itself, not a link to it.
+    let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    let folder = path.parent().ok_or(ErrorKind::InvalidInput)?;
+    let (file, temporary) = tempfile::Builder::new()
+        .prefix(".harmony-ng-")
+        .tempfile_in(folder)?
+        .into_parts();
+    Ok(NewFile::new(file, move |keep| {
+        if keep {
+            temporary.persist(path)?;
         }
-    })))
+        // Otherwise removed as it is dropped.
+        Ok(())
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use super::*;
+
+    #[test]
+    fn a_file_is_only_replaced_by_a_whole_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("backup.json");
+        fs::write(&path, "before").unwrap();
+
+        let mut given_up = replace(&path).unwrap();
+        given_up.file.write_all(b"half").unwrap();
+        drop(given_up);
+        assert_eq!(fs::read(&path).unwrap(), b"before");
+
+        let mut whole = replace(&path).unwrap();
+        whole.file.write_all(b"after").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"before");
+        whole.finish().unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"after");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+    }
 }

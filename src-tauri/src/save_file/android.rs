@@ -57,6 +57,7 @@ pub async fn choose(window: WebviewWindow, name: String) -> Result<Option<NewFil
                 .state::<Documents>()
                 .0
                 .run_mobile_plugin::<Value>("close", Close { uri, keep });
+            Ok(())
         })
     }))
 }

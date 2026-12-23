@@ -41,7 +41,7 @@ The Hub [refuses requests](https://github.com/Harmony-NG/harmony-ng/blob/main/do
 
 - **Reachable addresses:** the Rust side refuses any origin other than the Hubs saved, or typed in the Hub form, since the app started. It follows no redirect, keeps no cookie and uses no proxy. It learns them from the page, so this guards against mistakes, not against hostile code in the page; the next point does.
 - **The page:** its content security policy runs only the bundled scripts and lets them connect only to the app itself and to the online catalogues of the web app (jsDelivr and GitHub). The window has no permission other than the app's own commands, and never shows another page: links open in the browser.
-- **Saving a file:** a backup the web app downloads is written where the user chooses, in the system's save dialog, or its document picker on Android. The page only gives the name and the content, part by part; it learns no path and reaches no other file. A file that could not be finished is removed, and a replaced one is not brought back. Opening a file is the webview's own file chooser.
+- **Saving a file:** a backup the web app downloads is written where the user chooses, in the system's save dialog, or its document picker on Android. The page only gives the name and the content, part by part; it learns no path and reaches no other file. On desktop the content goes to a temporary file next to the chosen one, and takes its place only once it is whole; on Android a file that could not be finished is removed, and a replaced one is not brought back. Opening a file is the webview's own file chooser.
 - **Discovery:** the Hubs that announce themselves over mDNS (`_harmony-ng._tcp`) are found with `hng-core` and listed by the web app; none is asked anything until the user adds it. macOS asks once for access to the local network; Android needs a multicast lock, held during a search only. A Hub the search misses can still be added by its address.
 - **Tokens:** kept by the web app for each Hub, in the window's local storage. The Rust side logs nothing, and its errors name no address.
 - **TLS:** `https` Hubs are checked against the system's certificates. Plain `http` is accepted, as in the web app.
@@ -52,7 +52,6 @@ The Hub [refuses requests](https://github.com/Harmony-NG/harmony-ng/blob/main/do
 - **Versions:** Android 7 (API 24) or later, the oldest Tauri supports; the current app also runs on Android 6. The web app itself needs a WebView of version 111 or later, which the Play Store keeps up to date. The app targets API 36: from 37 on, Android asks the user before an app may reach the local network, which it does not handle yet.
 - **Page address:** `http://tauri.localhost`. Its storage holds the Hubs and their tokens, so changing it would lose them. Android's own network stack may not use plain `http`: only the Rust side does, for the Hubs added.
 - **Phone:** the page keeps clear of the system bars, the cutout and the keyboard, and the bars take its colour. Back closes what is open on top, then goes back, then leaves the app running behind.
-- **Known limit:** a file the web app gives, such as a backup, is not saved: Android's webview drops such downloads.
 
 ## Maintainers
 
