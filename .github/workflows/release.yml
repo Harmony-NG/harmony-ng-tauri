@@ -1,0 +1,164 @@
+name: Release
+
+# Builds the packages of a version tag and puts them on a draft release, which a maintainer
+# publishes (docs/RELEASES.md). A pull request that changes the release goes through the same steps
+# without signing, and its packages stay artifacts.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/packages.yml
+
+permissions:
+  contents: read
+
+# A release restores no cache, which another run may have filled; the Android app also needs a clean
+# folder.
+cache-mode: none
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check the Tag
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The tag fits the version in the tree, on a commit of main
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml |
+            jq -r '.packages[0].version')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::$GITHUB_REF_NAME is tagged on a tree whose src-tauri/Cargo.toml says $version"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::the commit of $GITHUB_REF_NAME is not on main"
+            exit 1
+          fi
+
+  packages:
+    name: Packages
+    needs: check
+    # The check is skipped on a pull request, which would skip this job too without a condition.
+    if: ${{ !cancelled() && needs.check.result != 'failure' }}
+    uses: ./.github/workflows/packages.yml
+    with:
+      release: true
+
+  files:
+    name: Name and Sign the Files
+    needs: packages
+    if: ${{ !cancelled() && needs.packages.result == 'success' }}
+    runs-on: ubuntu-24.04
+    # The signing secrets are there, for tags only.
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SIGN_ANDROID: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      SIGN_WINDOWS: ${{ github.event_name == 'push' && secrets.SIGNPATH_API_TOKEN != '' }}
+      NAME: harmony-ng-${{ github.event_name == 'push' && github.ref_name || 'dry-run' }}
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v8
+        with:
+          path: built
+      - name: Name the files
+        run: |
+          mkdir files
+          mv built/harmony-ng-macOS/*.zip "files/$NAME-macos-universal-unsigned.zip"
+          mv built/harmony-ng-Windows/*.exe "files/$NAME-windows-x64-setup-unsigned.exe"
+          mv built/harmony-ng-Linux/deb/*.deb "files/$NAME-linux-x64.deb"
+          mv built/harmony-ng-Linux/appimage/*.AppImage "files/$NAME-linux-x64.AppImage"
+          mv built/harmony-ng-Android/*.apk "files/$NAME-android-arm64-unsigned.apk"
+      - name: Sign the Android app
+        if: env.SIGN_ANDROID == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          base64 -d <<< "$KEYSTORE_BASE64" > "$keystore"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          apk="files/$NAME-android-arm64.apk"
+          "$apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$apk" "${apk%.apk}-unsigned.apk"
+          rm "${apk%.apk}-unsigned.apk"
+          "$apksigner" verify --print-certs "$apk"
+      - name: Find the Windows installer for SignPath
+        id: windows
+        if: env.SIGN_WINDOWS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=harmony-ng-Windows" \
+            --jq '.artifacts[0].id')
+          echo "artifact-id=$id" >> "$GITHUB_OUTPUT"
+      # Waits for a maintainer to approve the request on SignPath.
+      - name: Sign the Windows installer
+        if: env.SIGN_WINDOWS == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: harmony-ng-tauri
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.windows.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 18000
+          output-artifact-directory: signed
+      - name: Take the signed Windows installer
+        if: env.SIGN_WINDOWS == 'true'
+        run: |
+          mv signed/*.exe "files/$NAME-windows-x64-setup.exe"
+          rm "files/$NAME-windows-x64-setup-unsigned.exe"
+      - name: Write the checksums
+        working-directory: files
+        run: |
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Keep the files
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: files
+          if-no-files-found: error
+          retention-days: 14
+
+  draft:
+    name: Draft the Release
+    needs: files
+    if: ${{ !cancelled() && needs.files.result == 'success' && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the files
+        uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: files
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "::error::$GITHUB_REF_NAME has a release already: delete it first if it is a draft"
+            exit 1
+          fi
+          guide="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/INSTALL.md"
+          gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --generate-notes \
+            --title "Harmony-NG app $GITHUB_REF_NAME" \
+            --notes "Which file to take, and how to open an unsigned app: [install guide]($guide)."
