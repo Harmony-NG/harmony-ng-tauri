@@ -9,6 +9,10 @@ fn main() {
         "hub_socket_open",
         "hub_socket_send",
         "hub_socket_close",
+        "save_file_open",
+        "save_file_write",
+        "save_file_finish",
+        "save_file_abort",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build script failed");

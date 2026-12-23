@@ -216,6 +216,10 @@ export class FakeHub {
     if (!this.accepts(token)) return [401, { ok: false, error: 'Unauthorized' }];
 
     switch (key) {
+      case 'GET /export/bundle':
+        return [200, { devices, activities, hub_id: 'hub-1' }];
+      case 'GET /export/devices':
+        return [200, devices];
       case 'GET /api/auth/me': {
         const auth = this.options.password !== undefined;
         return [200, { ok: true, auth_enabled: auth, authenticated: true, ...account }];

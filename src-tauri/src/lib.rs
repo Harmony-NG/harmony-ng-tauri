@@ -7,15 +7,18 @@ mod android;
 mod discovery;
 mod hub;
 mod links;
+mod save_file;
 
-use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::webview::NewWindowResponse;
 use tauri::WebviewWindowBuilder;
 
 const BRIDGE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../dist/bridge.js"));
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default().plugin(links::plugin());
+    let builder = tauri::Builder::default()
+        .plugin(links::plugin())
+        .plugin(save_file::plugin());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(android::multicast_plugin());
     builder
@@ -29,6 +32,10 @@ pub fn run() {
             hub::hub_socket_open,
             hub::hub_socket_send,
             hub::hub_socket_close,
+            save_file::save_file_open,
+            save_file::save_file_write,
+            save_file::save_file_finish,
+            save_file::save_file_abort,
         ])
         .setup(|app| {
             let window = &app.config().app.windows[0];
@@ -46,11 +53,8 @@ pub fn run() {
                     links::open_outside(&from_new_window, &url);
                     NewWindowResponse::Deny
                 })
-                // The web app's own files, such as a backup, go to the Downloads folder.
-                .on_download(|_, event| match event {
-                    DownloadEvent::Requested { url, .. } => url.scheme() == "blob",
-                    _ => true,
-                })
+                // The web app's own files, such as a backup, go through `save_file` instead.
+                .on_download(|_, _| false)
                 .build()?;
             Ok(())
         })
