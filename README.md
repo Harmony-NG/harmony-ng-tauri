@@ -51,6 +51,7 @@ The Hub [refuses requests](https://github.com/Harmony-NG/harmony-ng/blob/main/do
 - **Versions:** Android 7 (API 24) or later, the oldest Tauri supports; the current app also runs on Android 6. The web app itself needs a WebView of version 111 or later, which the Play Store keeps up to date. The app targets API 36: from 37 on, Android asks the user before an app may reach the local network, which it does not handle yet.
 - **Page address:** `http://tauri.localhost`. Its storage holds the Hubs and their tokens, so changing it would lose them. Android's own network stack may not use plain `http`: only the Rust side does, for the Hubs added.
 - **Phone:** the page keeps clear of the system bars, the cutout and the keyboard, and the bars take its colour. Back closes what is open on top, then goes back, then leaves the app running behind.
+- **Known limit:** a file the web app gives, such as a backup, is not saved: Android's webview drops such downloads.
 
 ## Maintainers
 
