@@ -57,6 +57,7 @@ android {
             optimization {
                enable = true
             }
+            // On top of Android's own rules, which `optimization` adds.
             // By name: Cargo writes the last two during the build, after Gradle would have listed the
             // files there are, and a first build without them crashes at start.
             proguardFiles(

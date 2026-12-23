@@ -14,20 +14,23 @@ import app.tauri.plugin.Plugin
  */
 @TauriPlugin
 class MulticastPlugin(activity: Activity) : Plugin(activity) {
-  /** Counts its holders, so two searches at a time do not end each other's. */
+  /**
+   * Counts its holders, so two searches at a time do not end each other's. None without Wi-Fi, as
+   * on some TV boxes, where no answer is dropped either.
+   */
   private val lock =
-    (activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
-      .createMulticastLock("hub-discovery")
+    (activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
+      ?.createMulticastLock("hub-discovery")
 
   @Command
   fun acquire(invoke: Invoke) {
-    lock.acquire()
+    lock?.acquire()
     invoke.resolve()
   }
 
   @Command
   fun release(invoke: Invoke) {
-    lock.release()
+    lock?.release()
     invoke.resolve()
   }
 }
