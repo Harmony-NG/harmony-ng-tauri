@@ -33,11 +33,9 @@ class MainActivity : TauriActivity() {
 
   /** What the page may call (src/main.ts). */
   private inner class Page {
-    /** Puts the colour behind the page, as `rgb(10, 14, 23)`, around it too (src/canvas.ts). */
+    /** Puts the colour behind the page around it too (src/canvas.ts). */
     @JavascriptInterface
-    fun showCanvas(css: String) {
-      val (red, green, blue) =
-        Regex("\\d+").findAll(css).map { it.value.toInt() }.toList().takeIf { it.size == 3 } ?: return
+    fun showCanvas(red: Int, green: Int, blue: Int) {
       val canvas = Color.rgb(red, green, blue)
       val light = ColorUtils.calculateLuminance(canvas) > 0.5
       runOnUiThread {

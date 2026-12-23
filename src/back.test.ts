@@ -1,6 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { closeOverlay } from './back.ts';
 
+// jsdom has no layout: what a browser says of the styles below.
+Element.prototype.checkVisibility = function (options) {
+  if (options?.checkVisibilityCSS && getComputedStyle(this).visibility !== 'visible') return false;
+  if (getComputedStyle(this).display === 'none') return false;
+  return this.parentElement?.checkVisibility() ?? true;
+};
+
 afterEach(() => document.body.replaceChildren());
 
 /** An overlay as app/ui's: Escape closes it, and goes no further. */
@@ -30,5 +37,21 @@ test('Back closes the overlay on top, one at a time', () => {
 });
 
 test('Back is left to the system without an overlay', () => {
+  expect(closeOverlay()).toBe(false);
+});
+
+test.each([
+  ['display: none', (overlay: HTMLElement) => (overlay.style.display = 'none')],
+  ['visibility: hidden', (overlay: HTMLElement) => (overlay.style.visibility = 'hidden')],
+  ['the hidden attribute', (overlay: HTMLElement) => (overlay.hidden = true)],
+  ['aria-hidden', (overlay: HTMLElement) => overlay.setAttribute('aria-hidden', 'true')],
+  ['a hidden parent', (overlay: HTMLElement) => (overlay.parentElement!.hidden = true)],
+])('Back passes over an overlay kept in the page with %s', (_, hide) => {
+  const sheet = open('dialog');
+  const menu = open('menu', document.body.appendChild(document.createElement('div')));
+  hide(menu);
+
+  expect(closeOverlay()).toBe(true);
+  expect([sheet, menu].map((overlay) => overlay.isConnected)).toEqual([false, true]);
   expect(closeOverlay()).toBe(false);
 });

@@ -34,6 +34,6 @@ Object.assign(globalThis, {
 
 // Provided by MainActivity.kt, on Android only.
 const { harmonyNgActivity } = globalThis as {
-  harmonyNgActivity?: { showCanvas(color: string): void };
+  harmonyNgActivity?: { showCanvas(red: number, green: number, blue: number): void };
 };
-if (harmonyNgActivity) followCanvas((color) => harmonyNgActivity.showCanvas(color));
+if (harmonyNgActivity) followCanvas((...color) => harmonyNgActivity.showCanvas(...color));
