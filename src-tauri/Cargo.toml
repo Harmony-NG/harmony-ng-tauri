@@ -41,9 +41,7 @@ url = "2.5"
 jni = "0.22"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-# The tray menu. On Linux ksni speaks D-Bus itself: the library Tauri would load otherwise ends the
-# app where it is not installed.
-tauri = { version = "2.13", features = ["linux-ksni", "tray-icon"] }
+tauri = { version = "2.13", features = ["tray-icon"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["io-util", "net", "rt"] }
