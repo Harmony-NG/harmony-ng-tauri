@@ -86,6 +86,10 @@ jobs:
           cargo fmt --check
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
+      # Without it the app does not start; Tauri adds it by itself.
+      - name: Check that the package asks for the tray library
+        if: runner.os == 'Linux'
+        run: dpkg-deb --field src-tauri/target/release/bundle/deb/*.deb Depends | grep libayatana-appindicator3-1
       # An artifact keeps no file permission, and the app needs its program to be executable.
       - name: Zip the macOS app
         if: runner.os == 'macOS'

@@ -44,16 +44,15 @@ export function followActiveHub(hubs: SavedHubs): void {
       .catch(() => undefined);
   };
 
-  const { setItem, removeItem } = Storage.prototype;
-  // Later: a change of Hub is several of these.
-  Storage.prototype.setItem = function (key, value) {
-    setItem.call(this, key, value);
-    queueMicrotask(tell);
-  };
-  Storage.prototype.removeItem = function (key) {
-    removeItem.call(this, key);
-    queueMicrotask(tell);
-  };
+  // The web app stores only through these methods (app/ui, services/storage.ts).
+  for (const method of ['setItem', 'removeItem', 'clear'] as const) {
+    const store = Storage.prototype[method] as (...args: string[]) => void;
+    Storage.prototype[method] = function (...args: string[]) {
+      store.apply(this, args);
+      // Later: a change of Hub is several of these.
+      queueMicrotask(tell);
+    };
+  }
   // Not on <html>, which may not be there yet.
   new MutationObserver(tell).observe(document, { attributeFilter: ['lang'], subtree: true });
   tell();
