@@ -55,3 +55,21 @@ test.each([
   expect([sheet, menu].map((overlay) => overlay.isConnected)).toEqual([false, true]);
   expect(closeOverlay()).toBe(false);
 });
+
+test('Back passes over an overlay that ignores Escape', () => {
+  const sheet = open('dialog');
+  const list = document.body.appendChild(document.createElement('div'));
+  list.setAttribute('role', 'menu');
+
+  expect(closeOverlay()).toBe(true);
+  expect([sheet, list].map((overlay) => overlay.isConnected)).toEqual([false, true]);
+  expect(closeOverlay()).toBe(false);
+});
+
+test('Back is taken by an overlay that closes after a moment', () => {
+  const sheet = document.body.appendChild(document.createElement('div'));
+  sheet.setAttribute('role', 'dialog');
+  sheet.addEventListener('keydown', (event) => event.stopPropagation());
+
+  expect(closeOverlay()).toBe(true);
+});
