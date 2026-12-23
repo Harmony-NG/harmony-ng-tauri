@@ -5,6 +5,8 @@
  * content security policy limits to the app's files, Tauri and the online catalogues.
  */
 import { invoke } from '@tauri-apps/api/core';
+import { closeOverlay } from './back.ts';
+import { followCanvas } from './canvas.ts';
 import { findHubs } from './find-hubs.ts';
 import { hubFetch } from './hub-fetch.ts';
 import { HubSocket } from './hub-socket.ts';
@@ -26,4 +28,12 @@ globalThis.WebSocket = class extends HubSocket {
 // What the web app asks of a wrapped app (app/ui, services/platform.ts).
 Object.assign(globalThis, {
   __HARMONY_NG_SHELL__: { allowHub: (url: string) => hubs.allow([url]), findHubs },
+  // What MainActivity.kt asks on Android.
+  __HARMONY_NG_BACK__: closeOverlay,
 });
+
+// Provided by MainActivity.kt, on Android only.
+const { harmonyNgActivity } = globalThis as {
+  harmonyNgActivity?: { showCanvas(red: number, green: number, blue: number): void };
+};
+if (harmonyNgActivity) followCanvas((...color) => harmonyNgActivity.showCanvas(...color));

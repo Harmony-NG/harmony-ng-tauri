@@ -8,6 +8,7 @@ use std::time::Duration;
 use hng_core::hub::{discover, DiscoveredHub};
 use if_addrs::{get_if_addrs, IfAddr, Ifv4Addr};
 use serde::Serialize;
+use tauri::AppHandle;
 
 use crate::hub::HubError;
 
@@ -70,11 +71,21 @@ fn own_networks() -> Vec<Ifv4Addr> {
 }
 
 #[tauri::command]
-pub async fn hub_discover() -> Result<Vec<FoundHub>, HubError> {
-    let found = tauri::async_runtime::spawn_blocking(|| discover(WAIT))
-        .await
-        .map_err(|_| HubError::Unreachable)?
-        .map_err(|_| HubError::Unreachable)?;
+pub async fn hub_discover(app: AppHandle) -> Result<Vec<FoundHub>, HubError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "android")]
+        let _lock = crate::android::MulticastLock::acquire(app);
+        #[cfg(not(target_os = "android"))]
+        drop(app);
+        find()
+    })
+    .await
+    .map_err(|_| HubError::Unreachable)?
+}
+
+/// Takes the whole of [`WAIT`].
+fn find() -> Result<Vec<FoundHub>, HubError> {
+    let found = discover(WAIT).map_err(|_| HubError::Unreachable)?;
     let networks = own_networks();
     Ok(found
         .hubs
@@ -162,16 +173,16 @@ mod tests {
     /// the network of this computer. Not in CI, whose network may drop multicast:
     /// `cargo test -- --ignored`.
     #[cfg(target_os = "macos")]
-    #[tokio::test]
+    #[test]
     #[ignore = "needs multicast on the local network"]
-    async fn finds_a_hub_announced_on_this_computer() {
+    fn finds_a_hub_announced_on_this_computer() {
         let mut announcer = std::process::Command::new("dns-sd")
             .args(["-R", "Test Hub", "_harmony-ng._tcp", "local", "18089"])
             .args(["id=test-unit", "ver=4.0.1", "api=2", "name=Test Hub"])
             .stdout(std::process::Stdio::null())
             .spawn()
             .expect("dns-sd is part of macOS");
-        let found = hub_discover().await;
+        let found = find();
         announcer.kill().unwrap();
         announcer.wait().unwrap();
 
