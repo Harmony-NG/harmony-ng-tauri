@@ -43,7 +43,8 @@ impl Tray {
 }
 
 pub fn plugin() -> impl Plugin<Wry> {
-    let plugin = plugin::Builder::<Wry>::new("tray").setup(|app, _| {
+    // Not "tray": Tauri's own plugin of that name would take its place without a word.
+    let plugin = plugin::Builder::<Wry>::new("hub-tray").setup(|app, _| {
         let (hub, active) = watch::channel(None);
         let (chosen, choices) = mpsc::unbounded_channel();
         app.manage(Tray {
