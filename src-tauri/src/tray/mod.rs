@@ -103,8 +103,12 @@ fn redraw(app: &AppHandle) {
         let mut shown = tray.shown();
         let items = menu::items(&shown.view, &shown.language);
         // An open menu closes, or stays as it was, when another takes its place.
-        if items != shown.items && draw(&handle, &items).is_ok() {
-            shown.items = items;
+        if items == shown.items {
+            return;
+        }
+        match draw(&handle, &items) {
+            Ok(()) => shown.items = items,
+            Err(error) => eprintln!("could not draw the tray menu: {error}"),
         }
     });
 }
