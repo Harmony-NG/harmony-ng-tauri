@@ -4,7 +4,7 @@ A tag `v<x.y.z>` starts [`release.yml`](../.github/workflows/release.yml). It bu
 
 ## Cut a release
 
-1. In a pull request, set `version` in `src-tauri/Cargo.toml`, then run `cargo check` in `src-tauri`, which updates `Cargo.lock`.
+1. In a pull request, raise the version with `npm version <x.y.z> --no-git-tag-version`. Every package takes it from `package.json`.
 2. Once it is merged, tag its commit on `main` and push that tag alone:
 
    ```sh

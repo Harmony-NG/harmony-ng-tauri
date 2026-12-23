@@ -33,10 +33,9 @@ jobs:
           fetch-depth: 0
       - name: The tag fits the version in the tree, on a commit of main
         run: |
-          version=$(cargo metadata --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml |
-            jq -r '.packages[0].version')
+          version=$(jq -r .version package.json)
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::$GITHUB_REF_NAME is tagged on a tree whose src-tauri/Cargo.toml says $version"
+            echo "::error::$GITHUB_REF_NAME is tagged on a tree whose package.json says $version"
             exit 1
           fi
           if ! git merge-base --is-ancestor HEAD origin/main; then
