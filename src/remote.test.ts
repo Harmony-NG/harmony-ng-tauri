@@ -19,6 +19,17 @@ test("tells when the running activity's remote comes and goes, once each", async
   await vi.waitFor(() => expect(tell.mock.calls).toEqual([[false], [true], [false]]));
 });
 
+test('a remote kept in the page but hidden is not on screen', async () => {
+  document.body.innerHTML = `<main>${RUNNING}</main>`;
+  const tell = vi.fn();
+  followRemote(tell);
+  const tab = document.querySelector('main')!;
+  tab.hidden = true;
+  await vi.waitFor(() => expect(tell.mock.calls).toEqual([[true], [false]]));
+  tab.hidden = false;
+  await vi.waitFor(() => expect(tell.mock.calls).toEqual([[true], [false], [true]]));
+});
+
 test('a volume key reaches the keypad, and nothing without one', () => {
   const heard: string[] = [];
   const hear = (event: Event) => heard.push(`${event.type} ${(event as KeyboardEvent).key}`);

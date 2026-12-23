@@ -8,10 +8,15 @@ const keypad = () => document.querySelector('.running .keypad');
 export function followRemote(tell: (shown: boolean) => void): void {
   let told: boolean | undefined;
   const look = () => {
-    const shown = keypad() !== null;
+    const shown = keypad()?.checkVisibility() ?? false;
     if (shown !== told) tell((told = shown));
   };
-  new MutationObserver(look).observe(document, { childList: true, subtree: true });
+  new MutationObserver(look).observe(document, {
+    childList: true,
+    subtree: true,
+    // What can hide a tab that stays in the page.
+    attributeFilter: ['class', 'hidden', 'style'],
+  });
   look();
 }
 
