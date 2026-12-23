@@ -20,7 +20,8 @@ use menu::{Item, View};
 
 const TRAY: &str = "hub";
 const WINDOW: &str = "main";
-/// Only its shape counts: macOS colours it to suit the menu bar.
+/// Only its shape counts: macOS colours it to suit the menu bar. It is 22 points high there, so the
+/// file holds the mark 18 points high, at twice the size for sharp screens.
 const TEMPLATE_ICON: Image = include_image!("icons/tray.png");
 
 pub struct Tray {
@@ -172,5 +173,15 @@ fn open_window(app: &AppHandle) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// `include_image!` lays the passes of an interlaced PNG one below the other.
+    #[test]
+    fn the_icon_is_not_interlaced() {
+        const INTERLACE: usize = 28;
+        assert_eq!(include_bytes!("../../icons/tray.png")[INTERLACE], 0);
     }
 }
