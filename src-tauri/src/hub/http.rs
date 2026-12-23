@@ -4,7 +4,7 @@ use base64::prelude::{Engine, BASE64_STANDARD};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, ORIGIN};
 use reqwest::{redirect, Client, Method, StatusCode};
 use rustls::ClientConfig;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use url::Url;
 
 use super::HubError;
@@ -14,17 +14,22 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Deserialize)]
 pub struct HubRequest {
     pub url: String,
-    method: String,
-    headers: Vec<(String, String)>,
-    body: Option<String>,
+    pub method: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct HubResponse {
-    status: u16,
+    pub status: u16,
     headers: Vec<(String, String)>,
-    /// In base64: a file the Hub serves is not always text.
-    body: String,
+    /// Sent in base64: a file the Hub serves is not always text.
+    #[serde(serialize_with = "base64")]
+    pub body: Vec<u8>,
+}
+
+fn base64<S: Serializer>(body: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&BASE64_STANDARD.encode(body))
 }
 
 /// Follows no redirect, so that a token only goes to the Hub it is for, and uses no proxy, as the
@@ -63,7 +68,7 @@ pub async fn send(client: &Client, url: Url, request: HubRequest) -> Result<HubR
     Ok(HubResponse {
         status: status.as_u16(),
         headers,
-        body: BASE64_STANDARD.encode(body),
+        body: body.into(),
     })
 }
 
@@ -122,7 +127,8 @@ mod tests {
         assert_eq!(header(&received, "origin"), None);
         assert_eq!(header(&received, "sec-fetch-site"), None);
         let answer = answer.unwrap();
-        assert_eq!((answer.status, answer.body.as_str()), (200, "e30="));
+        assert_eq!((answer.status, answer.body.as_slice()), (200, &b"{}"[..]));
+        assert_eq!(serde_json::to_value(&answer).unwrap()["body"], "e30=");
         assert!(answer
             .headers
             .contains(&("content-type".into(), "application/json".into())));
