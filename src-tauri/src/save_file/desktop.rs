@@ -34,7 +34,9 @@ pub async fn choose(window: WebviewWindow, name: String) -> Result<Option<NewFil
     };
     let path = chosen.path().to_owned();
     let file = File::create(&path)?;
-    Ok(Some(NewFile::new(file, move || {
-        let _ = fs::remove_file(path);
+    Ok(Some(NewFile::new(file, move |keep| {
+        if !keep {
+            let _ = fs::remove_file(path);
+        }
     })))
 }

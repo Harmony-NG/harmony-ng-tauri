@@ -25,8 +25,9 @@ struct Create {
 }
 
 #[derive(Serialize)]
-struct Delete {
+struct Close {
     uri: String,
+    keep: bool,
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {
@@ -49,13 +50,13 @@ pub async fn choose(window: WebviewWindow, name: String) -> Result<Option<NewFil
         .await
         .map_err(|_| SaveError::Refused)?;
     Ok(document.map(|Document { uri, fd }| {
-        // SAFETY: the Kotlin side has let go of it.
+        // SAFETY: a copy made for this side alone.
         let file = File::from(unsafe { OwnedFd::from_raw_fd(fd) });
-        NewFile::new(file, move || {
+        NewFile::new(file, move |keep| {
             let _ = window
                 .state::<Documents>()
                 .0
-                .run_mobile_plugin::<Value>("delete", Delete { uri });
+                .run_mobile_plugin::<Value>("close", Close { uri, keep });
         })
     }))
 }

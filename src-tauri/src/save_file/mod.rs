@@ -45,14 +45,15 @@ impl From<io::Error> for SaveError {
 /// use, and holds secrets all the same.
 struct NewFile {
     file: File,
-    remove: Option<Box<dyn FnOnce() + Send>>,
+    /// Told whether to keep the file.
+    close: Option<Box<dyn FnOnce(bool) + Send>>,
 }
 
 impl NewFile {
-    fn new(file: File, remove: impl FnOnce() + Send + 'static) -> Self {
+    fn new(file: File, close: impl FnOnce(bool) + Send + 'static) -> Self {
         Self {
             file,
-            remove: Some(Box::new(remove)),
+            close: Some(Box::new(close)),
         }
     }
 
@@ -70,7 +71,9 @@ impl NewFile {
             synced => synced,
         };
         if synced.is_ok() {
-            self.remove = None;
+            if let Some(close) = self.close.take() {
+                close(true);
+            }
         }
         synced
     }
@@ -78,10 +81,10 @@ impl NewFile {
 
 impl Drop for NewFile {
     fn drop(&mut self) {
-        if let Some(remove) = self.remove.take() {
+        if let Some(close) = self.close.take() {
             // Emptied first: Android may refuse to remove it.
             let _ = self.file.set_len(0);
-            remove();
+            close(false);
         }
     }
 }
@@ -151,13 +154,17 @@ mod tests {
 
     use super::*;
 
-    /// A file being saved under a name of its own, and its path.
+    /// A file being saved under a name of its own, and its path. Closed to be kept, it is renamed.
     fn saving(name: &str, open: fn(&PathBuf) -> io::Result<File>) -> (Saving, PathBuf) {
         let path = std::env::temp_dir().join(format!("harmony-ng-{}-{name}", std::process::id()));
         fs::write(&path, "before").unwrap();
-        let removed = path.clone();
-        let new = NewFile::new(open(&path).unwrap(), move || {
-            fs::remove_file(removed).unwrap();
+        let closed = path.clone();
+        let new = NewFile::new(open(&path).unwrap(), move |keep| {
+            if keep {
+                fs::rename(&closed, closed.with_extension("kept")).unwrap();
+            } else {
+                fs::remove_file(closed).unwrap();
+            }
         });
         (Saving(Mutex::new(Some(new))), path)
     }
@@ -169,8 +176,9 @@ mod tests {
         saving.write(b"and half").unwrap();
         saving.finish().unwrap();
         assert_eq!(saving.write(b"late"), Err(SaveError::Failed));
-        assert_eq!(fs::read(&path).unwrap(), b"half and half");
-        fs::remove_file(path).unwrap();
+        let kept = path.with_extension("kept");
+        assert_eq!(fs::read(&kept).unwrap(), b"half and half");
+        fs::remove_file(kept).unwrap();
     }
 
     #[test]

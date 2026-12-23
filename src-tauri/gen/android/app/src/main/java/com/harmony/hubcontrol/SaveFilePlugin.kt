@@ -2,6 +2,7 @@ package com.harmony.hubcontrol
 
 import android.app.Activity
 import android.content.Intent
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import androidx.activity.result.ActivityResult
 import androidx.core.net.toUri
@@ -12,6 +13,7 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
 @InvokeArg
@@ -20,8 +22,9 @@ class CreateArgs {
 }
 
 @InvokeArg
-class DeleteArgs {
+class CloseArgs {
   lateinit var uri: String
+  var keep = false
 }
 
 /**
@@ -30,6 +33,8 @@ class DeleteArgs {
  */
 @TauriPlugin
 class SaveFilePlugin(private val activity: Activity) : Plugin(activity) {
+  private val documents = ConcurrentHashMap<String, ParcelFileDescriptor>()
+
   @Command
   fun create(invoke: Invoke) {
     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -54,17 +59,21 @@ class SaveFilePlugin(private val activity: Activity) : Plugin(activity) {
           DocumentsContract.deleteDocument(activity.contentResolver, uri)
           throw error
         }
-        invoke.resolve(JSObject().put("uri", uri.toString()).put("fd", document.detachFd()))
+        documents[uri.toString()] = document
+        // A copy: Android takes the size of a document, or sends it to the cloud, once `document` is
+        // closed or detached.
+        invoke.resolve(JSObject().put("uri", uri.toString()).put("fd", document.dup().detachFd()))
       }
     }
   }
 
   @Command
-  fun delete(invoke: Invoke) {
-    val uri = invoke.parseArgs(DeleteArgs::class.java).uri.toUri()
+  fun close(invoke: Invoke) {
+    val args = invoke.parseArgs(CloseArgs::class.java)
     thread {
       orReject(invoke) {
-        DocumentsContract.deleteDocument(activity.contentResolver, uri)
+        documents.remove(args.uri)?.close()
+        if (!args.keep) DocumentsContract.deleteDocument(activity.contentResolver, args.uri.toUri())
         invoke.resolve()
       }
     }
