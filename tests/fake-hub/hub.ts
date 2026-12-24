@@ -93,8 +93,10 @@ export class FakeHub {
       if (!signedIn) return void socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');
       this.sockets.handleUpgrade(request, socket, head, (client) => {
         client.on('message', (data) => {
-          const { action, msgId } = JSON.parse(String(data)) as Record<string, unknown>;
+          const { action, activity, msgId } = JSON.parse(String(data)) as Record<string, unknown>;
           client.send(JSON.stringify({ type: action === 'ping' ? 'pong' : 'ack', action, msgId }));
+          if (action === 'start_activity') this.switchTo(String(activity));
+          if (action === 'stop_activity') this.switchTo(OFF);
         });
         client.send(JSON.stringify(this.snapshot()));
       });

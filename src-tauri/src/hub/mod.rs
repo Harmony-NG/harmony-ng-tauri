@@ -20,9 +20,9 @@ use tauri::State;
 use tokio::sync::{mpsc, oneshot};
 
 use access::AllowedHubs;
-use http::{HubRequest, HubResponse};
+pub use http::{HubRequest, HubResponse};
 use jobs::{JobId, Jobs};
-use socket::{Outgoing, SocketEvent};
+pub use socket::{Outgoing, SocketEvent};
 
 /// What the web app is told. Never the address: a WebSocket's holds the token.
 #[derive(Debug, PartialEq, thiserror::Error)]
@@ -76,6 +76,34 @@ impl Hubs {
             tls: Arc::new(tls),
             jobs: Jobs::default(),
         })
+    }
+}
+
+/// For the native side's own use, under the same rules as the page's.
+#[cfg(desktop)]
+impl Hubs {
+    #[cfg(test)]
+    pub fn allowing(url: &str) -> Self {
+        let hubs = Self::new().unwrap();
+        hubs.allowed.add(&[url.to_owned()]);
+        hubs
+    }
+
+    pub async fn request(&self, request: HubRequest) -> Result<HubResponse, HubError> {
+        let url = self.allowed.check(&request.url)?;
+        http::send(&self.http, url, request).await
+    }
+
+    /// Runs until the socket closes, or the other half of `queue` is dropped.
+    pub async fn socket(
+        &self,
+        url: &str,
+        queue: mpsc::UnboundedReceiver<Outgoing>,
+        emit: impl Fn(SocketEvent),
+    ) -> Result<(), HubError> {
+        let url = self.allowed.check(url)?;
+        socket::run(url, self.tls.clone(), queue, emit).await;
+        Ok(())
     }
 }
 
