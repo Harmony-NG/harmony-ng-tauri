@@ -6,7 +6,7 @@ It is one of the two official app projects agreed in [discussion #314](https://g
 
 ## Status
 
-A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, finds the Hubs announced on the network or connects to one by its address, and controls it, with live updates. It is not released yet. CI also builds it for Linux, where it has not been tried yet, and for Windows, where it controls a Hub. The Android app has only been tried in an emulator, against a simulated Hub.
+A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, finds the Hubs announced on the network or connects to one by its address, and controls it, with live updates. It is not released yet; [`docs/RELEASES.md`](docs/RELEASES.md) says how it will be, and [`docs/INSTALL.md`](docs/INSTALL.md) how to install it. CI also builds it for Linux, where it has not been tried yet, and for Windows, where it controls a Hub. The Android app has only been tried in an emulator, against a simulated Hub.
 
 A menu in the macOS menu bar, or in the Windows or Linux tray, starts the active Hub's activities without the window. It has only been tried on macOS.
 
@@ -25,7 +25,7 @@ npx tauri build --no-bundle     # Windows: src-tauri/target/release/harmony-ng.e
 npx tauri android build --debug --apk --target aarch64   # Android: an APK in src-tauri/gen/android/app/build/outputs/apk
 ```
 
-Android also needs a JDK (21), the Android SDK with its NDK, `ANDROID_HOME` and `NDK_HOME` set to them, and `rustup target add aarch64-linux-android`. [`src-tauri/gen/android`](src-tauri/gen/android) is the project Tauri generates once, with our changes; what each build generates again is ignored by Git. A debug build installs next to the current app (`com.harmony.hubcontrol.debug`); a release one is not signed yet.
+Android also needs a JDK (21), the Android SDK with its NDK, `ANDROID_HOME` and `NDK_HOME` set to them, and `rustup target add aarch64-linux-android`. [`src-tauri/gen/android`](src-tauri/gen/android) is the project Tauri generates once, with our changes; what each build generates again is ignored by Git. A debug build installs next to the current app (`com.harmony.hubcontrol.debug`); a release one is [signed by the release workflow](docs/RELEASES.md#android), and must be built in a fresh clone.
 
 `npm run fake-hub` starts a simulated Hub on `127.0.0.1:8089` and prints each request it gets. With `-- --password <password>` it asks for a sign-in as `admin`. Type `down`, `up`, `start 1001` or `off` to change its state.
 
