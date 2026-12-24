@@ -116,6 +116,14 @@ test.each([
   expect(new TextDecoder().decode(bytes)).toBe(content);
 });
 
+test('leaves the link of an SVG to the browser', () => {
+  document.body.innerHTML = '<svg><a href="data:,a" download="a.txt"><text>a</text></a></svg>';
+  const tap = new MouseEvent('click', { bubbles: true, cancelable: true });
+  document.querySelector('text')!.dispatchEvent(tap);
+  expect(tap.defaultPrevented).toBe(false);
+  expect(calls).toEqual([]);
+});
+
 test('leaves every other link to the browser', () => {
   const link = document.createElement('a');
   link.href = 'https://example.com/';

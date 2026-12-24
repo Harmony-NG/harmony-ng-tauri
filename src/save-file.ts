@@ -82,7 +82,9 @@ export function saveFiles(): void {
     'click',
     (event) => {
       const link = event.target instanceof Element && event.target.closest('a');
-      if (link && !event.defaultPrevented && take(link)) event.preventDefault();
+      // Not the link of an SVG, whose address is no string.
+      if (!(link instanceof HTMLAnchorElement) || event.defaultPrevented) return;
+      if (take(link)) event.preventDefault();
     },
     true,
   );
