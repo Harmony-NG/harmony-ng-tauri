@@ -12,6 +12,7 @@ import { findHubs } from './find-hubs.ts';
 import { hubFetch } from './hub-fetch.ts';
 import { HubSocket } from './hub-socket.ts';
 import { page } from './job-id.ts';
+import { feelKeys, followRemote, pressVolumeKey } from './remote.ts';
 import { SavedHubs } from './saved-hubs.ts';
 
 // Ends what the page before a reload left open.
@@ -29,15 +30,21 @@ globalThis.WebSocket = class extends HubSocket {
 // What the web app asks of a wrapped app (app/ui, services/platform.ts).
 Object.assign(globalThis, {
   __HARMONY_NG_SHELL__: { allowHub: (url: string) => hubs.allow([url]), findHubs },
-  // What MainActivity.kt asks on Android.
+  // What MainActivity.kt and RemoteKeys.kt ask on Android.
   __HARMONY_NG_BACK__: closeOverlay,
+  __HARMONY_NG_VOLUME__: pressVolumeKey,
 });
 
 // For the tray menu, which Android does not have: the build leaves this out there.
 if (import.meta.env.TAURI_ENV_PLATFORM !== 'android') followActiveHub(hubs);
 
-// Provided by MainActivity.kt, on Android only.
-const { harmonyNgActivity } = globalThis as {
+// Provided by MainActivity.kt and RemoteKeys.kt, on Android only.
+const { harmonyNgActivity, harmonyNgRemote } = globalThis as {
   harmonyNgActivity?: { showCanvas(red: number, green: number, blue: number): void };
+  harmonyNgRemote?: { showRemote(shown: boolean): void; tick(): void };
 };
 if (harmonyNgActivity) followCanvas((...color) => harmonyNgActivity.showCanvas(...color));
+if (harmonyNgRemote) {
+  followRemote((shown) => harmonyNgRemote.showRemote(shown));
+  feelKeys(() => harmonyNgRemote.tick());
+}

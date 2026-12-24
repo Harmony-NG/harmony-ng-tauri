@@ -3,6 +3,7 @@ package com.harmony.hubcontrol
 import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -18,6 +19,8 @@ class MainActivity : TauriActivity() {
   /** Lets the native side check `https` Hubs against the system's certificates (src/android.rs). */
   private external fun initTls(context: Context)
 
+  private var remoteKeys: RemoteKeys? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // Before the native side starts: it makes its TLS verifier at once.
     initTls(applicationContext)
@@ -29,7 +32,11 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     onBackPressedDispatcher.addCallback(this, goBack(webView))
     webView.addJavascriptInterface(Page(), "harmonyNgActivity")
+    remoteKeys = RemoteKeys(webView)
   }
+
+  override fun dispatchKeyEvent(event: KeyEvent) =
+    remoteKeys?.take(event) == true || super.dispatchKeyEvent(event)
 
   /** What the page may call (src/main.ts). */
   private inner class Page {
