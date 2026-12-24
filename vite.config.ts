@@ -11,5 +11,9 @@ export default defineConfig({
       fileName: () => 'bridge.js',
     },
   },
-  test: { environment: 'jsdom', include: ['src/**/*.test.ts', 'tests/**/*.test.ts'] },
+  test: {
+    environment: 'jsdom',
+    setupFiles: 'tests/layout.ts',
+    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+  },
 });
