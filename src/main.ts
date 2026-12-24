@@ -14,9 +14,13 @@ import { HubSocket } from './hub-socket.ts';
 import { page } from './job-id.ts';
 import { feelKeys, followRemote, pressVolumeKey } from './remote.ts';
 import { SavedHubs } from './saved-hubs.ts';
+import { saveFiles } from './save-file.ts';
 
 // Ends what the page before a reload left open.
 void invoke('hub_page', { page });
+void invoke('save_file_abort');
+
+saveFiles();
 
 const hubs = new SavedHubs();
 

@@ -36,6 +36,11 @@ tokio = { version = "1", features = ["macros", "sync", "time"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "__rustls-tls"] }
 url = "2.5"
 
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# The system's save dialog. GTK on Linux, as Tauri.
+rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
+tempfile = "3"
+
 [target.'cfg(target_os = "android")'.dependencies]
 # The version rustls-platform-verifier takes, not the one Tauri does.
 jni = "0.22"

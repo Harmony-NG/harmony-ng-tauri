@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The app window: only the Hub transport of src/hub and Hub discovery, and no Tauri API.",
+  "description": "The app window: only the Hub transport of src/hub, Hub discovery and saving a file where the user chooses, and no Tauri API.",
   "windows": ["main"],
   "permissions": [
     "allow-hub-page",
@@ -11,6 +11,10 @@
     "allow-hub-cancel",
     "allow-hub-socket-open",
     "allow-hub-socket-send",
-    "allow-hub-socket-close"
+    "allow-hub-socket-close",
+    "allow-save-file-open",
+    "allow-save-file-write",
+    "allow-save-file-finish",
+    "allow-save-file-abort"
   ]
 }
