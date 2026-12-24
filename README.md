@@ -8,11 +8,13 @@ It is one of the two official app projects agreed in [discussion #314](https://g
 
 A first version for macOS: it shows the [web app](https://github.com/Harmony-NG/harmony-ng/tree/main/app/ui) of the core repository, finds the Hubs announced on the network or connects to one by its address, and controls it, with live updates. It is not released yet. CI also builds it for Linux, where it has not been tried yet, and for Windows, where it controls a Hub. The Android app has only been tried in an emulator, against a simulated Hub.
 
-Known limit: the web app lets go of its connection while its window is hidden, and connects again when it is shown.
+A menu in the macOS menu bar, or in the Windows or Linux tray, starts the active Hub's activities without the window. It has only been tried on macOS.
+
+Known limit: the web app lets go of its connection while its window is hidden, and connects again when it is shown. The menu keeps its own.
 
 ## Build it
 
-You need Node.js 22.22 or later, Rust, and the system's WebView with its build tools: on macOS the Xcode command line tools, on Linux `libwebkit2gtk-4.1-dev`, `libgtk-3-dev` and `librsvg2-dev`, on Windows the Microsoft C++ build tools (WebView2 comes with Windows 10 and 11).
+You need Node.js 22.22 or later, Rust, and the system's WebView with its build tools: on macOS the Xcode command line tools, on Linux `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `librsvg2-dev` and `libayatana-appindicator3-dev`, on Windows the Microsoft C++ build tools (WebView2 comes with Windows 10 and 11).
 
 ```sh
 npm ci
@@ -41,8 +43,9 @@ The Hub [refuses requests](https://github.com/Harmony-NG/harmony-ng/blob/main/do
 
 - **Reachable addresses:** the Rust side refuses any origin other than the Hubs saved, or typed in the Hub form, since the app started. It follows no redirect, keeps no cookie and uses no proxy. It learns them from the page, so this guards against mistakes, not against hostile code in the page; the next point does.
 - **The page:** its content security policy runs only the bundled scripts and lets them connect only to the app itself and to the online catalogues of the web app (jsDelivr and GitHub). The window has no permission other than the app's own commands, and never shows another page: links open in the browser.
+- **The tray menu** ([`src-tauri/src/tray`](src-tauri/src/tray)), not on Android: it has its own WebSocket to the active Hub, on the same transport and under the same rules, so it is one more client there. The page tells it the Hub, its token and the language each time one changes. On macOS, closing the window leaves the app in the menu bar and the Dock; on Windows and Linux it quits the app, and minimising the window keeps the menu. On Linux, the tray needs `libayatana-appindicator3`, which the `.deb` asks for: without it, the app does not start. On GNOME, it also needs the AppIndicator extension, which Ubuntu has.
 - **Discovery:** the Hubs that announce themselves over mDNS (`_harmony-ng._tcp`) are found with `hng-core` and listed by the web app; none is asked anything until the user adds it. macOS asks once for access to the local network; Android needs a multicast lock, held during a search only. A Hub the search misses can still be added by its address.
-- **Tokens:** kept by the web app for each Hub, in the window's local storage. The Rust side logs nothing, and its errors name no address.
+- **Tokens:** kept by the web app for each Hub, in the window's local storage. The Rust side holds the active Hub's in memory for the tray menu, stores and logs nothing, and its errors name no address.
 - **TLS:** `https` Hubs are checked against the system's certificates. Plain `http` is accepted, as in the web app.
 
 ### On Android

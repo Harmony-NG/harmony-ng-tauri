@@ -7,6 +7,8 @@ mod android;
 mod discovery;
 mod hub;
 mod links;
+#[cfg(desktop)]
+mod tray;
 
 use tauri::webview::{DownloadEvent, NewWindowResponse};
 use tauri::WebviewWindowBuilder;
@@ -18,6 +20,8 @@ pub fn run() {
     let builder = tauri::Builder::default().plugin(links::plugin());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(android::multicast_plugin());
+    #[cfg(desktop)]
+    let builder = builder.plugin(tray::plugin());
     builder
         .manage(hub::Hubs::new().expect("no TLS verifier on this system"))
         .invoke_handler(tauri::generate_handler![
@@ -29,6 +33,8 @@ pub fn run() {
             hub::hub_socket_open,
             hub::hub_socket_send,
             hub::hub_socket_close,
+            #[cfg(desktop)]
+            tray::tray_follow,
         ])
         .setup(|app| {
             let window = &app.config().app.windows[0];

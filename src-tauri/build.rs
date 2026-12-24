@@ -9,6 +9,7 @@ fn main() {
         "hub_socket_open",
         "hub_socket_send",
         "hub_socket_close",
+        "tray_follow",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build script failed");
