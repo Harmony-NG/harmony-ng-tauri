@@ -13,6 +13,7 @@ fn main() {
         "save_file_write",
         "save_file_finish",
         "save_file_abort",
+        "tray_follow",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build script failed");

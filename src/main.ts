@@ -5,6 +5,7 @@
  * content security policy limits to the app's files, Tauri and the online catalogues.
  */
 import { invoke } from '@tauri-apps/api/core';
+import { followActiveHub } from './active-hub.ts';
 import { closeOverlay } from './back.ts';
 import { followCanvas } from './canvas.ts';
 import { findHubs } from './find-hubs.ts';
@@ -37,6 +38,9 @@ Object.assign(globalThis, {
   __HARMONY_NG_BACK__: closeOverlay,
   __HARMONY_NG_VOLUME__: pressVolumeKey,
 });
+
+// For the tray menu, which Android does not have: the build leaves this out there.
+if (import.meta.env.TAURI_ENV_PLATFORM !== 'android') followActiveHub(hubs);
 
 // Provided by MainActivity.kt and RemoteKeys.kt, on Android only.
 const { harmonyNgActivity, harmonyNgRemote } = globalThis as {

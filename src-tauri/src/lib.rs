@@ -8,6 +8,8 @@ mod discovery;
 mod hub;
 mod links;
 mod save_file;
+#[cfg(desktop)]
+mod tray;
 
 use tauri::webview::NewWindowResponse;
 use tauri::WebviewWindowBuilder;
@@ -21,6 +23,8 @@ pub fn run() {
         .plugin(save_file::plugin());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(android::multicast_plugin());
+    #[cfg(desktop)]
+    let builder = builder.plugin(tray::plugin());
     builder
         .manage(hub::Hubs::new().expect("no TLS verifier on this system"))
         .invoke_handler(tauri::generate_handler![
@@ -36,6 +40,8 @@ pub fn run() {
             save_file::save_file_write,
             save_file::save_file_finish,
             save_file::save_file_abort,
+            #[cfg(desktop)]
+            tray::tray_follow,
         ])
         .setup(|app| {
             let window = &app.config().app.windows[0];
