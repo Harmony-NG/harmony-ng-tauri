@@ -14,6 +14,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # only Markdown files changed: no packages (https://github.com/Harmony-NG/.github)
+  changes:
+    name: Changes
+    permissions:
+      contents: read
+      actions: read
+    uses: Harmony-NG/.github/.github/workflows/docs-only.yml@main
+
+  # always: the format check also reads the Markdown files
   bridge:
     name: Bridge
     runs-on: ubuntu-24.04
@@ -33,4 +42,6 @@ jobs:
   # Unsigned builds for trying the app; nothing is released from here.
   packages:
     name: Packages
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/packages.yml
