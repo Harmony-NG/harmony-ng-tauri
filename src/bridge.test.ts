@@ -68,6 +68,21 @@ describe('SavedHubs', () => {
     expect(sent('hub_allow')[0].args).toEqual({ urls: [HUB] });
   });
 
+  test('is not ready before the app may reach the local network', async () => {
+    let allow = () => {};
+    answers.hub_request = () => ({ status: 204, headers: [], body: '' });
+    const hubs = new SavedHubs(new Promise((resolve) => (allow = resolve)));
+    save(HUB);
+    void hubFetch(hubs, fetch)(`${HUB}/health`);
+    void new HubSocket(hubs, 'ws://192.168.1.20:8089/ws');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect([...sent('hub_request'), ...sent('hub_socket_open')]).toEqual([]);
+
+    allow();
+    await vi.waitFor(() => expect(sent('hub_socket_open')).toHaveLength(1));
+    expect(sent('hub_request')).toHaveLength(1);
+  });
+
   test('leaves every other address out', () => {
     save(HUB);
     const hubs = new SavedHubs();

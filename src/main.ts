@@ -12,6 +12,7 @@ import { findHubs } from './find-hubs.ts';
 import { hubFetch } from './hub-fetch.ts';
 import { HubSocket } from './hub-socket.ts';
 import { page } from './job-id.ts';
+import { localNetworkAllowed, type LocalNetwork } from './local-network.ts';
 import { feelKeys, followRemote, pressVolumeKey } from './remote.ts';
 import { SavedHubs } from './saved-hubs.ts';
 import { saveFiles } from './save-file.ts';
@@ -22,7 +23,9 @@ void invoke('save_file_abort');
 
 saveFiles();
 
-const hubs = new SavedHubs();
+const { harmonyNgNetwork } = globalThis as { harmonyNgNetwork?: LocalNetwork };
+const networkAllowed = localNetworkAllowed(harmonyNgNetwork);
+const hubs = new SavedHubs(networkAllowed);
 
 globalThis.fetch = hubFetch(hubs, globalThis.fetch.bind(globalThis));
 globalThis.WebSocket = class extends HubSocket {
@@ -33,7 +36,10 @@ globalThis.WebSocket = class extends HubSocket {
 
 // What the web app asks of a wrapped app (app/ui, services/platform.ts).
 Object.assign(globalThis, {
-  __HARMONY_NG_SHELL__: { allowHub: (url: string) => hubs.allow([url]), findHubs },
+  __HARMONY_NG_SHELL__: {
+    allowHub: (url: string) => hubs.allow([url]),
+    findHubs: (signal?: AbortSignal) => networkAllowed.then(() => findHubs(signal)),
+  },
   // What MainActivity.kt and RemoteKeys.kt ask on Android.
   __HARMONY_NG_BACK__: closeOverlay,
   __HARMONY_NG_VOLUME__: pressVolumeKey,

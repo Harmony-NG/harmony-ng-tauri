@@ -35,8 +35,8 @@ android {
     defaultConfig {
         applicationId = "com.harmony.hubcontrol"
         minSdk = 24
-        // 37 cuts an app off from the local network until the user grants ACCESS_LOCAL_NETWORK.
-        targetSdk = 36
+        // From 37 on, the user has to allow the local network (LocalNetwork.kt).
+        targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
