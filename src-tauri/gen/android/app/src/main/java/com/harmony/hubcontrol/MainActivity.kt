@@ -28,7 +28,8 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     keepClearOfSystemBars(findViewById(android.R.id.content))
-    localNetwork.ask()
+    // Not when Android makes the activity again: the page still has its button.
+    if (savedInstanceState == null) localNetwork.ask()
   }
 
   override fun onResume() {

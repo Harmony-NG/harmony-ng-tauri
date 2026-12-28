@@ -31,7 +31,11 @@ class LocalNetwork(private val activity: ComponentActivity) {
 
   /** The app is in front again: the user may have allowed it. */
   fun check() {
-    if (allowed()) waiting?.reload()
+    if (!allowed()) return
+    val page = waiting ?: return
+    // Once: the app may be in front again before the page has asked.
+    waiting = null
+    page.reload()
   }
 
   private fun allowed() = Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
