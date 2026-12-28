@@ -52,7 +52,8 @@ The Hub [refuses requests](https://github.com/Harmony-NG/harmony-ng/blob/main/do
 ### On Android
 
 - **Identifier:** `com.harmony.hubcontrol`, the one of the current Android app, so that a release signed with its key can replace it in place.
-- **Versions:** Android 7 (API 24) or later, the oldest Tauri supports; the current app also runs on Android 6. The web app itself needs a WebView of version 111 or later, which the Play Store keeps up to date. The app targets API 36: from 37 on, Android asks the user before an app may reach the local network, which it does not handle yet.
+- **Versions:** Android 7 (API 24) or later, the oldest Tauri supports; the current app also runs on Android 6. The web app itself needs a WebView of version 111 or later, which the Play Store keeps up to date.
+- **Local network:** since Android 17 the user has to allow it ("Nearby devices"). The app asks at its start; until it is allowed, nothing is sent to a Hub, and a screen says why and asks again.
 - **Page address:** `http://tauri.localhost`. Its storage holds the Hubs and their tokens, so changing it would lose them. Android's own network stack may not use plain `http`: only the Rust side does, for the Hubs added.
 - **Phone:** the page keeps clear of the system bars, the cutout and the keyboard, and the bars take its colour. Back closes what is open on top, then goes back, then leaves the app running behind.
 - **Remote:** while the running activity's keypad is on screen, the phone's volume keys press its volume keys; elsewhere they keep their usual role. A key on screen gives a short vibration, if the phone's touch feedback is on.

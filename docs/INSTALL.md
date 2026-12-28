@@ -29,3 +29,5 @@ When SmartScreen says it protected your PC, click **More info**, then **Run anyw
 ## Android
 
 Android installs signed apps only: an `unsigned.apk` cannot be installed. Allow your browser or file manager to install apps when Android asks.
+
+On Android 17 or later, the app asks for access to nearby devices when it starts: allow it, the app needs it to reach the Hub.

@@ -33,7 +33,12 @@ function httpOrigin(address: string | URL): string | null {
 export class SavedHubs {
   private readonly origins = new Set<string>();
   private read: string | null = null;
-  private allowed: Promise<void> = Promise.resolve();
+  private allowed: Promise<void>;
+
+  /** `allowed`: resolves once the app may reach a Hub. */
+  constructor(allowed = Promise.resolve()) {
+    this.allowed = allowed;
+  }
 
   /** Whether the address is on one of these Hubs. Relative addresses are the app's own files. */
   has(address: string | URL): boolean {
@@ -42,7 +47,7 @@ export class SavedHubs {
     return origin !== null && this.origins.has(origin);
   }
 
-  /** Resolves once the native side knows these Hubs. */
+  /** Resolves once the app may reach these Hubs, and the native side knows them. */
   ready(): Promise<void> {
     return this.allowed;
   }

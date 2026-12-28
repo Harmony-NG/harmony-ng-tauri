@@ -20,6 +20,7 @@ class MainActivity : TauriActivity() {
   private external fun initTls(context: Context)
 
   private var remoteKeys: RemoteKeys? = null
+  private val localNetwork = LocalNetwork(this)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     // Before the native side starts: it makes its TLS verifier at once.
@@ -27,12 +28,20 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     keepClearOfSystemBars(findViewById(android.R.id.content))
+    // Not when Android makes the activity again: the page still has its button.
+    if (savedInstanceState == null) localNetwork.ask()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    localNetwork.check()
   }
 
   override fun onWebViewCreate(webView: WebView) {
     onBackPressedDispatcher.addCallback(this, goBack(webView))
     webView.addJavascriptInterface(Page(), "harmonyNgActivity")
     remoteKeys = RemoteKeys(webView)
+    localNetwork.attach(webView)
   }
 
   override fun dispatchKeyEvent(event: KeyEvent) =
