@@ -3,7 +3,7 @@
   "productName": "Harmony-NG",
   "mainBinaryName": "harmony-ng",
   "version": "../package.json",
-  "identifier": "org.harmony-ng.desktop",
+  "identifier": "dev.harmonyng.desktop",
   "build": {
     "frontendDist": "../.core/app/ui/dist",
     "beforeDevCommand": "npm run build",
